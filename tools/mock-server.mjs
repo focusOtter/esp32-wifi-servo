@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_WEB_DIR = path.resolve(__dirname, "..", "web");
 const WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+const MAX_WS_PAYLOAD_BYTES = 4096;
+const MAX_WS_BUFFER_BYTES = MAX_WS_PAYLOAD_BYTES + 14;
 
 export function isAllowedOrigin(req) {
   const origin = req.headers.origin;
@@ -68,10 +70,15 @@ function encodeWsFrame(opcode, payload = Buffer.alloc(0)) {
   return Buffer.concat([header, payload]);
 }
 
-function createFrameDecoder(onFrame) {
+function createFrameDecoder(onFrame, onOversized) {
   let buffer = Buffer.alloc(0);
 
   return function push(chunk) {
+    if (buffer.length + chunk.length > MAX_WS_BUFFER_BYTES) {
+      buffer = Buffer.alloc(0);
+      if (onOversized) onOversized();
+      return;
+    }
     buffer = Buffer.concat([buffer, chunk]);
 
     while (buffer.length >= 2) {
@@ -88,8 +95,20 @@ function createFrameDecoder(onFrame) {
         offset = 4;
       } else if (payloadLen === 127) {
         if (buffer.length < 10) return;
-        payloadLen = Number(buffer.readBigUInt64BE(2));
+        const bigLen = buffer.readBigUInt64BE(2);
+        if (bigLen > BigInt(MAX_WS_PAYLOAD_BYTES)) {
+          buffer = Buffer.alloc(0);
+          if (onOversized) onOversized();
+          return;
+        }
+        payloadLen = Number(bigLen);
         offset = 10;
+      }
+
+      if (payloadLen > MAX_WS_PAYLOAD_BYTES) {
+        buffer = Buffer.alloc(0);
+        if (onOversized) onOversized();
+        return;
       }
 
       const maskLen = masked ? 4 : 0;
@@ -249,6 +268,16 @@ export function startMockServer(options = {}) {
           // ignore
         }
       }
+    }, () => {
+      const closePayload = Buffer.alloc(2);
+      closePayload.writeUInt16BE(1009, 0);
+      try {
+        socket.write(encodeWsFrame(0x8, closePayload));
+      } catch {
+        // ignore
+      }
+      socket.end();
+      clients.delete(socket);
     });
 
     socket.on("data", decode);

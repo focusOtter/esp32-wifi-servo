@@ -263,4 +263,20 @@ describe("mock /ws server & HTTP contract integration", () => {
     });
     assert.match(upgradeStatus, /403 Forbidden/);
   });
+
+  it("closes WebSocket with 1009 on oversized frames", async () => {
+    const ws = new WebSocket(mock.wsUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener("open", resolve, { once: true });
+      ws.addEventListener("error", reject, { once: true });
+    });
+
+    const closeEvent = new Promise((resolve) => {
+      ws.addEventListener("close", (ev) => resolve(ev.code), { once: true });
+    });
+
+    ws.send("x".repeat(8192));
+    const code = await closeEvent;
+    assert.equal(code, 1009);
+  });
 });
