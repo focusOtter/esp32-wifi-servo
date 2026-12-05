@@ -1,0 +1,52 @@
+[
+  {
+    "title": "Document and verify the bench wiring",
+    "body": "Milestone: M1\n\nAcceptance criteria:\n- [ ] A wiring diagram shows servo signal, external 5 V, common ground, and separate USB power for the board.\n- [ ] The GPIO and servo lead order are confirmed against the actual board and connector.",
+    "labels": ["hardware"]
+  },
+  {
+    "title": "Calibrate the servo with a local sweep sketch",
+    "body": "Milestone: M1\n\nAcceptance criteria:\n- [ ] The ESP32-S3 generates 50 Hz PWM and starts near the center position.\n- [ ] A limited unloaded sweep establishes safe pulse endpoints without binding; the firmware limit values are documented.",
+    "labels": ["firmware"]
+  },
+  {
+    "title": "Check power stability during servo motion",
+    "body": "Milestone: M1\n\nAcceptance criteria:\n- [ ] Bench notes document the supply and common-ground arrangement.\n- [ ] Repeated unloaded sweeps and direction changes are checked for servo rail sag and ESP32 brownout resets; results and any needed follow-up are recorded.",
+    "labels": ["hardware", "qa"]
+  },
+  {
+    "title": "Configure and document Wi-Fi for the ESP32-S3",
+    "body": "Milestone: M2\n\nAcceptance criteria:\n- [ ] The demo uses a documented AP or STA configuration with repeatable connection steps.\n- [ ] A phone can reach the device at its documented address after reboot. No private network credentials are committed.",
+    "labels": ["firmware"]
+  },
+  {
+    "title": "Serve the control page and assets from flash",
+    "body": "Milestone: M2\n\nAcceptance criteria:\n- [ ] GET / returns the control page from the ESP32-S3; any assets the page needs are served locally.\n- [ ] The page loads in a phone browser on the demo network without an internet connection.",
+    "labels": ["firmware", "web"]
+  },
+  {
+    "title": "Accept angle commands on the WebSocket",
+    "body": "Milestone: M3\n\nAcceptance criteria:\n- [ ] The /ws endpoint accepts JSON angle commands with integer values from 0 to 180 and maps them to calibrated PWM limits.\n- [ ] Invalid JSON, missing or non-integer angles, and out-of-range angles cause no servo movement.",
+    "labels": ["firmware"]
+  },
+  {
+    "title": "Build the browser slider and preset controls",
+    "body": "Milestone: M3\n\nAcceptance criteria:\n- [ ] The device-hosted page offers a 0–180 slider and preset buttons that send valid angle commands over the same-host WebSocket.\n- [ ] Controls are usable on a phone; the page distinguishes the requested angle from measured position and makes a disconnected socket visible.",
+    "labels": ["web"]
+  },
+  {
+    "title": "Verify the complete control flow on a phone",
+    "body": "Milestone: M4\n\nAcceptance criteria:\n- [ ] A phone joins the demo network, loads the page, and moves the servo using the slider and the presets.\n- [ ] Test notes identify the phone and browser, capture behavior after a reload and Wi-Fi interruption, and link any failures.",
+    "labels": ["qa"]
+  },
+  {
+    "title": "Capture wiring photos and a short demo",
+    "body": "Milestone: M4\n\nAcceptance criteria:\n- [ ] A photo shows the ESP32-S3, servo, and external supply connections; a short clip shows a phone control moving the servo.\n- [ ] The project asset folder is linked in the plan and the README points to the approved demo assets.",
+    "labels": ["content"]
+  },
+  {
+    "title": "Write and verify the first-run instructions",
+    "body": "Milestone: M4\n\nAcceptance criteria:\n- [ ] The README replaces its placeholder with toolchain, wiring, flash, Wi-Fi, browser, and first-movement steps.\n- [ ] A reviewer follows the instructions from a fresh clone to first movement and records any corrections.",
+    "labels": ["content", "qa"]
+  }
+]
