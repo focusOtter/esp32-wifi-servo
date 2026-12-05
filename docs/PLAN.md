@@ -54,6 +54,7 @@
 | Servo calibrated range (0°–180°) | 1000–2000 µs placeholder | Bench calibration pending (#2) |
 | Wi-Fi (demo) | AP mode by default: SSID `esp32-servo`, password `servo-demo`, page at `http://192.168.4.1/` (fixed) and `http://esp32-servo.local/`. Optional STA via git-ignored `firmware/include/wifi_secrets.h`, falling back to AP | Chosen (#4) |
 | Page hosting | Files in `web/` go into the LittleFS image as-is (`pio run -e app -t uploadfs`); `GET /` serves `web/index.html`, `.gz` variants are served when present; LittleFS partition is about 1.4 MB (4 MB default layout) | Chosen (#5) |
+| `/ws` handling | Boot at center; valid angle → calibrated range; invalid commands logged on serial and ignored; no reply frames; latest command wins | Implemented (#6) |
 | Servo power | Michael's USB battery pack (5 V USB-A output, ≥1 A) via USB-A breakout or cut USB cable, servo only; ESP32 on computer USB; pack GND tied to ESP32 GND. Nothing to buy. Packs may auto-shut-off at the servo's low idle draw | Decided; rail sag and auto-shutoff checks pending (#3) |
 
 Wiring: [hardware/wiring.md](../hardware/wiring.md). Bench steps: [hardware/bench-steps.md](../hardware/bench-steps.md).
