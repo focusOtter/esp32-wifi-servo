@@ -84,16 +84,36 @@ void moveTo(long us) {
   printStatus();
 }
 
-// Returns false if the user typed anything, which aborts long motions.
+// Returns false if the user typed anything other than a line ending, which
+// aborts long motions. Line endings are ignored so the Enter that started the
+// motion (CR followed by LF) does not stop it.
 bool waitOrAbort(uint32_t ms) {
   const uint32_t start = millis();
   while (millis() - start < ms) {
-    if (Serial.available()) {
+    while (Serial.available()) {
+      const int ch = Serial.read();
+      if (ch == '\r' || ch == '\n') continue;
       while (Serial.available()) Serial.read();
       return false;
     }
     delay(1);
   }
+  return true;
+}
+
+void stopAndCenter() {
+  Serial.println("stopped; returning to center");
+  moveTo(SERVO_CENTER_US);
+}
+
+// Accepts only a non-empty run of digits, so a typo like "p l200" is rejected
+// instead of becoming 0.
+bool parseNumber(const String &text, long &out) {
+  if (text.isEmpty() || text.length() > 6) return false;
+  for (size_t i = 0; i < text.length(); i++) {
+    if (!isDigit(text[i])) return false;
+  }
+  out = text.toInt();
   return true;
 }
 
@@ -113,12 +133,12 @@ void sweep(long cycles) {
     Serial.println("min must be below max");
     return;
   }
-  Serial.printf("sweeping %u <-> %u us, %ld cycle(s); type any key + Enter to stop\n", marked.minUs,
+  Serial.printf("sweeping %u <-> %u us, %ld cycle(s); type anything + Enter to stop and center\n", marked.minUs,
                 marked.maxUs, cycles);
   for (long i = 1; i <= cycles; i++) {
     if (!rampTo(marked.minUs) || !rampTo(marked.maxUs) || !rampTo(marked.minUs)) {
-      Serial.println("stopped");
-      break;
+      stopAndCenter();
+      return;
     }
     Serial.printf("  cycle %ld/%ld done\n", i, cycles);
   }
@@ -130,14 +150,14 @@ void stress(long cycles) {
     Serial.println("min must be below max");
     return;
   }
-  Serial.printf("stress: jumping %u <-> %u us, %ld cycle(s), %lu ms dwell; any key + Enter stops\n",
+  Serial.printf("stress: jumping %u <-> %u us, %ld cycle(s), %lu ms dwell; anything + Enter stops and centers\n",
                 marked.minUs, marked.maxUs, cycles, (unsigned long)kStressDwellMs);
   const uint32_t start = millis();
   for (long i = 1; i <= cycles; i++) {
     servoOut.writePulseUs(marked.maxUs);
-    if (!waitOrAbort(kStressDwellMs)) { Serial.println("stopped"); break; }
+    if (!waitOrAbort(kStressDwellMs)) { stopAndCenter(); return; }
     servoOut.writePulseUs(marked.minUs);
-    if (!waitOrAbort(kStressDwellMs)) { Serial.println("stopped"); break; }
+    if (!waitOrAbort(kStressDwellMs)) { stopAndCenter(); return; }
     Serial.printf("  cycle %ld/%ld ok, %lu ms\n", i, cycles, (unsigned long)(millis() - start));
   }
   Serial.println("stress done with no reset. A brownout would have rebooted the board and printed [boot].");
@@ -158,18 +178,21 @@ void handle(String cmd) {
   const String verb = space < 0 ? cmd : cmd.substring(0, space);
   const String arg = space < 0 ? "" : cmd.substring(space + 1);
 
+  long n = 0;
   if (verb == "c") moveTo(SERVO_CENTER_US);
-  else if (verb == "p" && arg.length()) moveTo(arg.toInt());
+  else if (verb == "p" && parseNumber(arg, n)) moveTo(n);
   else if (verb == "+") moveTo((long)servoOut.pulseUs() + stepUs);
   else if (verb == "-") moveTo((long)servoOut.pulseUs() - stepUs);
-  else if (verb == "step" && arg.toInt() >= 1 && arg.toInt() <= 100) { stepUs = arg.toInt(); printStatus(); }
+  else if (verb == "step" && parseNumber(arg, n) && n >= 1 && n <= 100) { stepUs = n; printStatus(); }
   else if (verb == "min") { marked.minUs = servoOut.pulseUs(); printStatus(); }
   else if (verb == "max") { marked.maxUs = servoOut.pulseUs(); printStatus(); }
-  else if (verb == "sweep") sweep(arg.length() ? max(1L, arg.toInt()) : 1);
-  else if (verb == "stress") stress(arg.length() ? max(1L, arg.toInt()) : 20);
+  else if (verb == "sweep" && arg.isEmpty()) sweep(1);
+  else if (verb == "sweep" && parseNumber(arg, n) && n >= 1) sweep(n);
+  else if (verb == "stress" && arg.isEmpty()) stress(20);
+  else if (verb == "stress" && parseNumber(arg, n) && n >= 1) stress(n);
   else if (verb == "show") show();
   else if (verb == "help" || verb == "?") printHelp();
-  else Serial.println("unknown command; type help");
+  else Serial.println("not understood; nothing moved. Type help");
 }
 
 }  // namespace
