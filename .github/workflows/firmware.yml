@@ -24,4 +24,4 @@ jobs:
       - name: Host unit tests
         run: pio test -e native
       - name: Build ESP32-C3 firmware
-        run: pio run -e sweep -e sweep_uart
+        run: pio run -e sweep -e sweep_uart -e app -e app_uart
