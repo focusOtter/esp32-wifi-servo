@@ -230,4 +230,37 @@ describe("mock /ws server & HTTP contract integration", () => {
 
     ws.close();
   });
+
+  it("rejects cross-origin POST /_mock/disconnect and /ws upgrades", async () => {
+    const res = await fetch(`${mock.baseUrl}/_mock/disconnect`, {
+      method: "POST",
+      headers: { Origin: "https://evil.example" }
+    });
+    assert.equal(res.status, 403);
+
+    const net = await import("node:net");
+    const upgradeStatus = await new Promise((resolve, reject) => {
+      const sock = net.connect(mock.port, "127.0.0.1", () => {
+        sock.write(
+          `GET /ws HTTP/1.1\r\n` +
+          `Host: 127.0.0.1:${mock.port}\r\n` +
+          `Origin: https://evil.example\r\n` +
+          `Upgrade: websocket\r\n` +
+          `Connection: Upgrade\r\n` +
+          `Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n` +
+          `Sec-WebSocket-Version: 13\r\n\r\n`
+        );
+      });
+      let head = "";
+      sock.on("data", (chunk) => {
+        head += chunk.toString("utf8");
+        if (head.includes("\r\n")) {
+          sock.destroy();
+          resolve(head.split("\r\n")[0]);
+        }
+      });
+      sock.on("error", reject);
+    });
+    assert.match(upgradeStatus, /403 Forbidden/);
+  });
 });
