@@ -13,7 +13,7 @@
 
 ## Scope
 
-**In:** One servo, an ESP32-S3, a separate 5 V supply with common ground, local Wi-Fi, an ESP32-hosted page with a slider and presets, and a bench check for movement and power stability.
+**In:** One servo, an ESP32-S3, Michael's USB battery pack as the separate 5 V servo supply with common ground, local Wi-Fi, an ESP32-hosted page with a slider and presets, and a bench check for movement and power stability.
 
 **Out:** Remote internet control, a mobile app, additional actuators, closed-loop position feedback, and a custom enclosure or PCB.
 
