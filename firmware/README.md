@@ -49,7 +49,7 @@ After a reboot the network name and address stay the same; the phone rejoins on 
 3. Run `pio run -e app -t upload` and open the monitor. It prints `STA mode: connected to "...", address http://<ip>/`.
 4. Open that address, or http://esp32-servo.local/, from a phone on the same network. For an address that survives reboots, reserve the board's IP in the router's DHCP settings.
 
-If the network can't be joined within 20 seconds, the board falls back to the demo access point above and says so on the monitor.
+Station mode has no access control: anyone on that network can open the page and move the servo (see [Servo control over `/ws`](#servo-control-over-ws)). If the network can't be joined within 20 seconds, the board falls back to the demo access point above and says so on the monitor.
 
 `wifi_secrets.h` can also change the access point's name or password (`WIFI_AP_SSID`, `WIFI_AP_PASSWORD`, 8 to 63 characters).
 
@@ -59,6 +59,7 @@ The `app` env opens a WebSocket at `ws://<board address>/ws`. The contract is in
 
 - At boot the servo goes to center (`SERVO_CENTER_US`). A valid angle maps linearly onto `SERVO_MIN_US`–`SERVO_MAX_US` in [`include/servo_config.h`](include/servo_config.h), and the 500–2400 µs guard still applies.
 - Rejected without moving: anything that is not strict JSON (unquoted keys, single quotes, comments, trailing text), a non-object, missing `angle`, a non-integer (`"90"`, `90.5`, `true`), an angle outside 0–180, frames over 128 bytes, and binary or fragmented frames. Each rejection prints a line on the serial monitor, such as `[ws] client 1: rejected (out_of_range), servo not moved`.
+- No authentication, by design for this demo. In the default AP mode only devices that know the Wi-Fi password can reach `/ws`. In station mode, **anyone on that network can move the servo**, so only use station mode on a network you trust.
 - The firmware sends no reply frames. When commands arrive faster than the loop runs (a dragged slider), only the latest is applied.
 - Parsing is covered by host tests in `test/test_angle_command`.
 

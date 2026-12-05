@@ -45,7 +45,7 @@ pio device monitor                         # 115200 baud; type help
 
 Follow [hardware/bench-steps.md](hardware/bench-steps.md) to confirm the wiring, measure the servo's safe pulse limits, and check power stability. Results go in [hardware/bench-notes.md](hardware/bench-notes.md).
 
-To use the Wi-Fi controller, flash the `app` env and join the board's `esp32-servo` network, then open http://192.168.4.1/. See [firmware/README.md](firmware/README.md) for the steps and for joining an existing network instead.
+To use the Wi-Fi controller, flash the `app` env and join the board's `esp32-servo` network, then open http://192.168.4.1/. See [firmware/README.md](firmware/README.md) for the steps and for joining an existing network instead. The servo controls have no login, so in that mode anyone on the same network can move the servo.
 
 ## Repository layout
 
