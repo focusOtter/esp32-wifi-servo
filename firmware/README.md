@@ -58,7 +58,7 @@ If the network can't be joined within 20 seconds, the board falls back to the de
 The `app` env opens a WebSocket at `ws://<board address>/ws`. The contract is in [docs/PLAN.md](../docs/PLAN.md). Each text frame is a JSON object such as `{"angle":90}`, and `angle` must be an integer from 0 to 180.
 
 - At boot the servo goes to center (`SERVO_CENTER_US`). A valid angle maps linearly onto `SERVO_MIN_US`–`SERVO_MAX_US` in [`include/servo_config.h`](include/servo_config.h), and the 500–2400 µs guard still applies.
-- Rejected without moving: invalid JSON, a non-object, missing `angle`, a non-integer (`"90"`, `90.5`, `true`), an angle outside 0–180, frames over 128 bytes, and binary or fragmented frames. Each rejection prints a line on the serial monitor, such as `[ws] client 1: rejected (out_of_range), servo not moved`.
+- Rejected without moving: anything that is not strict JSON (unquoted keys, single quotes, comments, trailing text), a non-object, missing `angle`, a non-integer (`"90"`, `90.5`, `true`), an angle outside 0–180, frames over 128 bytes, and binary or fragmented frames. Each rejection prints a line on the serial monitor, such as `[ws] client 1: rejected (out_of_range), servo not moved`.
 - The firmware sends no reply frames. When commands arrive faster than the loop runs (a dragged slider), only the latest is applied.
 - Parsing is covered by host tests in `test/test_angle_command`.
 

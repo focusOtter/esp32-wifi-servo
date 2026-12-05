@@ -9,6 +9,7 @@
 #include <math.h>
 #include <stddef.h>
 
+#include "json_strict.h"
 #include "servo_math.h"
 
 namespace servo {
@@ -32,6 +33,7 @@ inline const char *angleParseName(AngleParse r) {
 
 inline AngleParse parseAngleCommand(const char *text, size_t len, int &angleOut) {
   if (len > kMaxCommandBytes) return AngleParse::TooLong;
+  if (!isStrictJson(text, len)) return AngleParse::InvalidJson;
   JsonDocument doc;
   if (deserializeJson(doc, text, len) != DeserializationError::Ok) return AngleParse::InvalidJson;
   if (!doc.is<JsonObject>()) return AngleParse::NotObject;
