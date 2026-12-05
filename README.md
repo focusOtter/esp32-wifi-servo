@@ -7,7 +7,7 @@ An [Espressif ESP32-S3](https://www.espressif.com/en/products/socs/esp32-s3) ser
 - ESP32-S3 development board
 - SG92R micro servo
 - Jumper wires
-- Separate regulated 5 V supply for the servo
+- USB battery pack for servo power (5 V via a USB-A breakout or cut USB cable)
 
 ## How it fits together
 
@@ -16,7 +16,7 @@ flowchart LR
     browser["Phone or computer browser"] <-->|HTTP and WebSocket over Wi-Fi| esp["ESP32-S3"]
     esp -->|GPIO 18| pwm["50 Hz PWM signal"]
     pwm --> servo["SG92R servo"]
-    power["Separate 5 V supply"] -->|5 V and ground| servo
+    power["USB battery pack (5 V)"] -->|5 V and ground| servo
     power ---|Common ground| esp
 ```
 
@@ -27,8 +27,8 @@ See [hardware/wiring.md](hardware/wiring.md) for the full diagram and pin notes.
 | Servo lead | Connect to | Notes |
 | --- | --- | --- |
 | Signal (orange) | ESP32-S3 GPIO 18 | 50 Hz PWM output. |
-| Power (red) | External supply +5 V | Never the ESP32's 3.3 V pin, and never the board's 5V pin. |
-| Ground (brown) | External supply ground and ESP32-S3 GND | The servo and ESP32 must share a ground reference. |
+| Power (red) | Battery pack +5 V | Never the ESP32's 3.3 V pin, and never the board's 5V pin. |
+| Ground (brown) | Battery pack ground and ESP32-S3 GND | The servo and ESP32 must share a ground reference. |
 
 Power the ESP32-S3 separately over USB. Leave the servo horn unloaded and clear of obstructions for the first movement test.
 
