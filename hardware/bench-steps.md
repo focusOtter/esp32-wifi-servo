@@ -54,10 +54,11 @@ If a step goes wrong, type `c` to go back to center, or switch off the 5 V suppl
 ## 4. Power stability
 
 1. If you have a multimeter, set it to DC volts and probe the servo's red and brown wires at the breadboard. Use MIN/MAX mode if it has one.
-2. Note the voltage with the servo idle at center.
+2. Type `c` so the servo sits idle at center, then note the voltage.
 3. Type `stress 20`. The servo jumps between min and max 20 times.
 4. Watch the multimeter for the lowest reading during the jumps, and watch the monitor: every cycle should print `cycle N/20 ok`. A `[boot]` line in the middle means the board reset. Write down its reset reason (`BROWNOUT` is the one that matters).
-5. Run `stress 20` two more times.
+5. If the board reset, it has forgotten the endpoints from step 3 and is back on the 1000–2000 µs placeholders. Restore them before running anything else: type `p <min µs>` then `min`, then `p <max µs>` then `max`, using the two numbers from your step 3 `show` output. Type `show` and check both `#define` lines match.
+6. Run `stress 20` two more times. Repeat step 5 after any reset.
 
 **Send back:** idle voltage, lowest voltage during stress, whether any `[boot]` line appeared mid-run and its reason, and whether the servo ever twitched, stalled, or the supply's light flickered.
 
