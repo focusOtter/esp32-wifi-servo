@@ -163,13 +163,12 @@ export function startMockServer(options = {}) {
       }
       for (const sock of clients) {
         try {
-          sock.write(encodeWsFrame(0x8));
-          sock.end();
+          sock.end(encodeWsFrame(0x8));
+          setTimeout(() => sock.destroy(), 100).unref();
         } catch {
           sock.destroy();
         }
       }
-      clients.clear();
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ disconnected: true }));
       return;
@@ -269,15 +268,15 @@ export function startMockServer(options = {}) {
         }
       }
     }, () => {
+      socket.off("data", decode);
       const closePayload = Buffer.alloc(2);
       closePayload.writeUInt16BE(1009, 0);
       try {
-        socket.write(encodeWsFrame(0x8, closePayload));
+        socket.end(encodeWsFrame(0x8, closePayload));
+        setTimeout(() => socket.destroy(), 100).unref();
       } catch {
-        // ignore
+        socket.destroy();
       }
-      socket.end();
-      clients.delete(socket);
     });
 
     socket.on("data", decode);
@@ -310,13 +309,12 @@ export function startMockServer(options = {}) {
         disconnectAll: () => {
           for (const sock of clients) {
             try {
-              sock.write(encodeWsFrame(0x8));
-              sock.end();
+              sock.end(encodeWsFrame(0x8));
+              setTimeout(() => sock.destroy(), 100).unref();
             } catch {
               sock.destroy();
             }
           }
-          clients.clear();
         },
         close: () =>
           new Promise((res) => {
