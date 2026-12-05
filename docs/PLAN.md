@@ -44,4 +44,16 @@
 | QA | Repeatable phone tests, invalid-input checks, and results from bench testing. |
 | Writer | First-run instructions, wiring photos, and demo clip. |
 
-Choose the firmware toolchain and demo Wi-Fi mode during setup. The device-hosted HTTP and WebSocket contracts should stay the same whether the ESP32 runs as an access point (AP) or joins an existing network as a station (STA).
+## Hardware facts
+
+| Item | Value | Status |
+| --- | --- | --- |
+| Firmware toolchain | PlatformIO, `espressif32@6.9.0` (Arduino-ESP32 2.0.17), board `esp32-s3-devkitc-1` (8 MB flash layout) | Chosen |
+| Servo signal pin | GPIO 18, LEDC 50 Hz, 14-bit duty | Pin free on ESP32-S3; board silkscreen check pending (#1) |
+| Servo pulse guard | 500–2400 µs; firmware never outputs outside it | Set in `firmware/include/servo_config.h` |
+| Servo calibrated range (0°–180°) | 1000–2000 µs placeholder | Bench calibration pending (#2) |
+| Servo power | Separate regulated 5 V, ≥1 A, servo only; ESP32 on USB; common ground | Michael's decision; rail sag check pending (#3) |
+
+Wiring: [hardware/wiring.md](../hardware/wiring.md). Bench steps: [hardware/bench-steps.md](../hardware/bench-steps.md).
+
+Choose the demo Wi-Fi mode during setup. The device-hosted HTTP and WebSocket contracts should stay the same whether the ESP32 runs as an access point (AP) or joins an existing network as a station (STA).
