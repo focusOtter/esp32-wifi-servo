@@ -27,12 +27,24 @@ void test_valid_angles() {
   expectOk(" { \"angle\" : 45 } ", 45);
   expectOk("{\"angle\":90.0}", 90);
   expectOk("{\"angle\":45,\"source\":\"slider\"}", 45);
+  expectOk("{\"note\":\"a\\\"b\\u00e9\",\"angle\":1e2,\"x\":[true,false,null,-0.5E-1]}", 100);
 }
 
 void test_malformed_json() {
   expectReject("", AngleParse::InvalidJson);
   expectReject("{\"angle\":", AngleParse::InvalidJson);
   expectReject("angle=90", AngleParse::InvalidJson);
+  expectReject("{angle:90}", AngleParse::InvalidJson);
+  expectReject("{'angle':90}", AngleParse::InvalidJson);
+  expectReject("{\"angle\":90}garbage", AngleParse::InvalidJson);
+  expectReject("{\"angle\":90}{\"angle\":0}", AngleParse::InvalidJson);
+  expectReject("{\"angle\":90,}", AngleParse::InvalidJson);
+  expectReject("{\"angle\":090}", AngleParse::InvalidJson);
+  expectReject("{\"angle\":+90}", AngleParse::InvalidJson);
+  expectReject("{\"angle\":NaN}", AngleParse::InvalidJson);
+  expectReject("{/*c*/\"angle\":90}", AngleParse::InvalidJson);
+  expectReject("{\"angle\":90", AngleParse::InvalidJson);
+  expectReject("[[[[[[[[[[90]]]]]]]]]]", AngleParse::InvalidJson);
 }
 
 void test_not_object() {
