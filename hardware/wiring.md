@@ -25,12 +25,24 @@ SG92R lead order on the 3-pin connector: brown (GND), red (+V), orange (signal).
 
 ## Getting 5 V out of the battery pack
 
-Use one of these:
+Do this before wiring the servo, with the servo disconnected from the breadboard. Make every connection with the pack **unplugged**; plug it in only for the meter checks below, then unplug it again. A multimeter is required for this. Use the pack's USB-A **output** port, since a USB-C port on a pack can be input-only or may only turn on when a phone negotiates with it.
 
-- **USB-A breakout board:** plug it into the pack's USB-A output port. Wire its `VBUS` (or `5V`) pin to the + rail and its `GND` pin to the − rail. Ignore `D+` and `D−`.
-- **Cut USB cable** (a spare USB-A cable from the cable box): cut off the far end and strip about 1 cm of the outer jacket. Inside are usually 4 wires: red (+5 V), black (GND), green and white (data). Colors are not guaranteed, so plug the cable into the pack and use a multimeter to find the pair that reads about +5 V. Then unplug it, strip and tin those two wires, and put them on the breadboard rails. Insulate the data wires separately with tape so they can't touch anything.
+**Option A: USB-A breakout board**
 
-Use the pack's USB-A **output** port. A USB-C port on a pack can be input-only, or it may only turn on when a phone negotiates with it.
+1. With the breakout unplugged from the pack, wire its `VBUS` (or `5V`) pin to the breadboard + rail and its `GND` pin to the − rail. Leave `D+` and `D−` unconnected.
+2. Plug the breakout into the pack and turn the pack on. Set the meter to DC volts, red probe on the + rail and black probe on the − rail. It should read **+4.75 to +5.25 V**. A negative reading means `VBUS` and `GND` are swapped.
+3. Unplug the pack. Fix any swap before going on.
+
+**Option B: cut USB cable** (a spare USB-A cable from the cable box)
+
+1. With the cable unplugged, cut off the far end and strip about 3 cm of the outer jacket. Fold back any foil or braided shield and its bare drain wire, twist them together and cover them with tape or heat-shrink.
+2. Separate the inner conductors, usually red (+5 V), black (GND), green and white (data). Cover the end of each data wire separately with tape or heat-shrink, so no bare copper shows.
+3. Strip about 5 mm from the red and black wires only. Push each into its own breadboard row, away from the rails and from each other, so the two bare ends can't touch.
+4. Plug the cable into the pack and turn the pack on. Set the meter to DC volts, red probe on the red wire's row and black probe on the black wire's row. It should read **+4.75 to +5.25 V**. If it reads negative, the colors are swapped: the wire under the black probe is +5 V. If no reading is near 5 V, stop and report what you see; don't guess.
+5. Unplug the pack. Mark the +5 V wire with tape, then move the +5 V wire to the + rail and the ground wire to the − rail.
+6. Plug the pack in again and check that the + rail reads **+4.75 to +5.25 V** against the − rail. Then unplug the pack.
+
+Only after this check passes, with the pack unplugged, connect the servo and the common ground as in the table above.
 
 ## Pack auto-shutoff
 

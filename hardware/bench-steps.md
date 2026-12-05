@@ -2,20 +2,20 @@
 
 Exact steps for the person at the bench. Each step ends with what to send back; put the results in [bench-notes.md](bench-notes.md).
 
-You need: the ESP32-S3 board, the SG92R, jumpers, a breadboard, Michael's USB battery pack (charged) with a USB-A breakout or a spare USB-A cable to cut (see [wiring.md](wiring.md#getting-5-v-out-of-the-battery-pack)), a USB cable for the board, and a multimeter if you have one.
+You need: the ESP32-S3 board, the SG92R, jumpers, a breadboard, Michael's USB battery pack (charged) with a USB-A breakout or a spare USB-A cable to cut (see [wiring.md](wiring.md#getting-5-v-out-of-the-battery-pack)), a USB cable for the board, and a multimeter (required: it checks the pack's polarity before the servo is connected).
 
 ## 0. Check the board and battery pack
 
 1. Read the module marking on the ESP32-S3 board's metal can (for example `ESP32-S3-WROOM-1 N16R8`) and note how many USB ports the board has and their labels.
 2. Find the pin labeled **18** and a pin labeled **GND** on the board's silkscreen.
-3. Note the battery pack's make and model, its USB-A output rating (for example "5 V 2.4 A"), and whether it has a low-current or "always on" mode. Note whether you are using a breakout or a cut cable. With a multimeter, check that the + and − rails read about 5 V with the pack on.
+3. Note the battery pack's make and model, its USB-A output rating (for example "5 V 2.4 A"), and whether it has a low-current or "always on" mode. Note whether you are using a breakout or a cut cable. Then follow [wiring.md, "Getting 5 V out of the battery pack"](wiring.md#getting-5-v-out-of-the-battery-pack) to put the pack's 5 V and GND on the breadboard rails, with the servo not connected. Make the meter polarity check there, then unplug the pack.
 4. Note the servo connector's wire colors in order.
 
-**Send back:** module marking, USB port labels, "18 found: yes/no", the pack details and the rail voltage, and the servo wire colors.
+**Send back:** module marking, USB port labels, "18 found: yes/no", the pack details, breakout or cut cable, the rail voltage and its sign (+ rail measured against − rail), and the servo wire colors.
 
 ## 1. Wire it
 
-With everything unplugged, wire it as in [wiring.md](wiring.md). Plug in only the board's USB (COM / UART port) for now; keep the battery pack unplugged from the breadboard for now.
+Only after the step 0 meter check passes, and with everything unplugged (pack, board USB, servo), wire the servo and common ground as in [wiring.md](wiring.md). Plug in only the board's USB (COM / UART port) for now; keep the battery pack unplugged from the breadboard for now.
 
 **Send back:** a photo of the wiring.
 
@@ -53,7 +53,7 @@ If a step goes wrong, type `c` to go back to center, or unplug the battery pack.
 
 ## 4. Power stability
 
-1. If you have a multimeter, set it to DC volts and probe the servo's red and brown wires at the breadboard. Use MIN/MAX mode if it has one.
+1. Set the multimeter to DC volts and probe the servo's red and brown wires at the breadboard. Use MIN/MAX mode if it has one.
 2. Type `c` so the servo sits idle at center, then note the voltage.
 3. Type `stress 20`. The servo jumps between min and max 20 times.
 4. Watch the multimeter for the lowest reading during the jumps, and watch the monitor: every cycle should print `cycle N/20 ok`. A `[boot]` line in the middle means the board reset. Write down its reset reason (`BROWNOUT` is the one that matters).
@@ -63,4 +63,4 @@ If a step goes wrong, type `c` to go back to center, or unplug the battery pack.
 
 **Send back:** idle voltage, lowest voltage during stress, whether any `[boot]` line appeared mid-run and its reason, whether the servo ever twitched or stalled or the pack's lights flickered, and whether the pack shut off during step 7 (after how long, and whether low-current mode fixed it).
 
-Pass: no resets, the servo rail stays at 4.5 V or higher, and the pack stays on through a 2-minute idle, in low-current mode if needed. A pack shutoff on its own is not a brownout. If it can't be avoided, note it, and wake the pack before each test. If the rail drops below 4.5 V or the servo stutters, add the capacitor described in [wiring.md](wiring.md) and repeat step 4.
+Pass: no resets, the servo rail stays at 4.5 V or higher, and the pack stays on through a 2-minute idle, in low-current mode if needed. A pack shutoff on its own is not a brownout. If it can't be avoided, note it, and wake the pack before each test. The capacitor is only for voltage sag under load: if the rail drops below 4.5 V or the servo stutters during `stress 20` (steps 3–6), unplug the pack, add the capacitor described in [wiring.md](wiring.md), and repeat steps 1–6. A pack that turns off while idle is handled in step 7, not with the capacitor.
