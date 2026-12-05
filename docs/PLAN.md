@@ -1,7 +1,7 @@
 # ESP32 Wi-Fi Servo: Project Plan
 
 - **Project tag:** `app-esp32-servo`
-- **[Google Drive](https://drive.google.com/) asset folder:** TBD
+- **[Google Drive](https://drive.google.com/) asset folder:** [ESP32 Wifi Servo](https://drive.google.com/drive/folders/1naTI-DJv9lud_G4mJ6JoXdsOD-gNTCEa)
 - **Task tracking:** [GitHub Issues](https://github.com/focusOtter/esp32-wifi-servo/issues)
 - **Project board:** Todo → Doing → Review → Done
 
