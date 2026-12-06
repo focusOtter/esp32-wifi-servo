@@ -1,10 +1,10 @@
 # ESP32 Wi-Fi Servo
 
-An [Espressif ESP32-S3](https://www.espressif.com/en/products/socs/esp32-s3) serves a web page over Wi-Fi. Open the page on a phone or computer, then use a slider or angle preset buttons to move an SG92R servo. The ESP32 handles both the web page and the servo signal, so no separate web server is needed.
+An [Espressif ESP32-C3](https://www.espressif.com/en/products/socs/esp32-c3) serves a web page over Wi-Fi. Open the page on a phone or computer, then use a slider or angle preset buttons to move an SG92R servo. The ESP32 handles both the web page and the servo signal, so no separate web server is needed.
 
 ## Parts on hand
 
-- ESP32-S3 development board
+- ESP32-C3 development board
 - SG92R micro servo
 - Jumper wires
 - USB battery pack for servo power (5 V via a USB-A breakout or cut USB cable)
@@ -13,8 +13,8 @@ An [Espressif ESP32-S3](https://www.espressif.com/en/products/socs/esp32-s3) ser
 
 ```mermaid
 flowchart LR
-    browser["Phone or computer browser"] <-->|HTTP and WebSocket over Wi-Fi| esp["ESP32-S3"]
-    esp -->|GPIO 18| pwm["50 Hz PWM signal"]
+    browser["Phone or computer browser"] <-->|HTTP and WebSocket over Wi-Fi| esp["ESP32-C3"]
+    esp -->|GPIO 4| pwm["50 Hz PWM signal"]
     pwm --> servo["SG92R servo"]
     power["USB battery pack (5 V)"] -->|5 V and ground| servo
     power ---|Common ground| esp
@@ -26,15 +26,15 @@ See [hardware/wiring.md](hardware/wiring.md) for the full diagram and pin notes.
 
 | Servo lead | Connect to | Notes |
 | --- | --- | --- |
-| Signal (orange) | ESP32-S3 GPIO 18 | 50 Hz PWM output. |
+| Signal (orange) | ESP32-C3 GPIO 4 | 50 Hz PWM output. |
 | Power (red) | Battery pack +5 V | Never the ESP32's 3.3 V pin, and never the board's 5V pin. |
-| Ground (brown) | Battery pack ground and ESP32-S3 GND | The servo and ESP32 must share a ground reference. |
+| Ground (brown) | Battery pack ground and ESP32-C3 GND | The servo and ESP32 must share a ground reference. |
 
-Power the ESP32-S3 separately over USB. Leave the servo horn unloaded and clear of obstructions for the first movement test.
+Power the ESP32-C3 separately over USB. Leave the servo horn unloaded and clear of obstructions for the first movement test.
 
 ## Getting started
 
-Firmware is built with [PlatformIO](https://platformio.org/) (Arduino framework on the ESP32-S3).
+Firmware is built with [PlatformIO](https://platformio.org/) (Arduino framework on the ESP32-C3).
 
 ```sh
 cd firmware
@@ -53,7 +53,7 @@ To use the Wi-Fi controller, flash the `app` env and join the board's `esp32-ser
 | --- | --- |
 | [`firmware/`](firmware/) | PlatformIO project: servo sweep tool (M1), Wi-Fi and page server (M2); see [firmware/README.md](firmware/README.md) |
 | `web/` | Planned: browser controls and bundled assets, uploaded to the board's LittleFS as-is (`index.html` is served at `/`) |
-| [`hardware/`](hardware/) | Wiring diagram, bench steps, and bench notes |
+| [`hardware/`](hardware/) | Wiring diagram, bench steps, bench notes, and printable servo-eye candidates |
 | [`docs/`](docs/) | Project plan and issue seed |
 
 See the [project plan](docs/PLAN.md) for milestones and interface details. Follow the work in [GitHub Issues](https://github.com/focusOtter/esp32-wifi-servo/issues).

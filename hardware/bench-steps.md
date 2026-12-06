@@ -2,16 +2,16 @@
 
 Exact steps for the person at the bench. Each step ends with what to send back; put the results in [bench-notes.md](bench-notes.md).
 
-You need: the ESP32-S3 board, the SG92R, jumpers, a breadboard, Michael's USB battery pack (charged) with a USB-A breakout or a spare USB-A cable to cut (see [wiring.md](wiring.md#getting-5-v-out-of-the-battery-pack)), a USB cable for the board, and a multimeter (required: it checks the pack's polarity before the servo is connected).
+You need: the ESP32-C3 board, the SG92R, jumpers, a breadboard, Michael's USB battery pack (charged) with a USB-A breakout or a spare USB-A cable to cut (see [wiring.md](wiring.md#getting-5-v-out-of-the-battery-pack)), a USB cable for the board, and a multimeter (required: it checks the pack's polarity before the servo is connected).
 
 ## 0. Check the board and battery pack
 
-1. Read the module marking on the ESP32-S3 board's metal can (for example `ESP32-S3-WROOM-1 N16R8`) and note how many USB ports the board has and their labels.
-2. Find the pin labeled **18** and a pin labeled **GND** on the board's silkscreen.
+1. Read the module marking on the ESP32-C3 board's metal can (for example `ESP32-C3-MINI-1`) and note how many USB ports the board has and their labels.
+2. Find the pin labeled **4** or **IO4** and a pin labeled **GND** on the board's silkscreen.
 3. Note the battery pack's make and model, its USB-A output rating (for example "5 V 2.4 A"), and whether it has a low-current or "always on" mode. Note whether you are using a breakout or a cut cable. Then follow [wiring.md, "Getting 5 V out of the battery pack"](wiring.md#getting-5-v-out-of-the-battery-pack) to put the pack's 5 V and GND on the breadboard rails, with the servo not connected. Make the meter polarity check there, then unplug the pack.
 4. Note the servo connector's wire colors in order.
 
-**Send back:** module marking, USB port labels, "18 found: yes/no", the pack details, breakout or cut cable, the rail voltage and its sign (+ rail measured against − rail), and the servo wire colors.
+**Send back:** module marking, USB port labels, "IO4 found: yes/no", the pack details, breakout or cut cable, the rail voltage and its sign (+ rail measured against − rail), and the servo wire colors.
 
 ## 1. Wire it
 
@@ -33,7 +33,7 @@ pio device monitor
 
 If the upload can't find the board, hold **BOOT**, tap **RST**, release **BOOT**, and run the upload again. After uploading, tap **RST** once with the monitor open.
 
-You should see a `[boot] reset reason: ...` line, then `ESP32-S3 servo sweep tool. Servo is at center.` and the command list. Type `help` and Enter to see it again. `Ctrl+C` quits the monitor.
+You should see a `[boot] reset reason: ...` line, then `ESP32-C3 servo sweep tool. Servo is at center.` and the command list. Type `help` and Enter to see it again. `Ctrl+C` quits the monitor.
 
 **Send back:** the first lines printed after reset.
 

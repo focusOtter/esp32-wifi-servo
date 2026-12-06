@@ -1,11 +1,11 @@
 # Bench wiring
 
-The SG92R runs from **Michael's USB battery pack**, a separate 5 V supply. The 5 V and GND come off the pack through a USB-A breakout or a cut USB cable. The ESP32-S3 runs from the computer's USB. The pack and the board share ground only. Never power the servo from the ESP32's 3V3 pin, and never connect the pack's +5 V to the board's 5V pin. Nothing needs to be bought.
+The SG92R runs from **Michael's USB battery pack**, a separate 5 V supply. The 5 V and GND come off the pack through a USB-A breakout or a cut USB cable. The ESP32-C3 runs from the computer's USB. The pack and the board share ground only. Never power the servo from the ESP32's 3V3 pin, and never connect the pack's +5 V to the board's 5V pin. Nothing needs to be bought.
 
 ```mermaid
 flowchart LR
-    usb["Computer USB<br/>(UART / COM port)"] -->|USB power + serial| esp["ESP32-S3 dev board"]
-    esp -->|"GPIO 18 → signal (orange)"| servo["SG92R servo"]
+    usb["Computer USB<br/>(UART / COM port)"] -->|USB power + serial| esp["ESP32-C3 dev board"]
+    esp -->|"GPIO 4 → signal (orange)"| servo["SG92R servo"]
     psu["USB battery pack<br/>(via USB-A breakout or cut cable)"] -->|"+5 V → power (red)"| servo
     psu -->|"GND → ground (brown)"| servo
     esp ---|"GND ↔ pack GND (common ground)"| psu
@@ -15,11 +15,11 @@ flowchart LR
 
 | From | To | Wire | Notes |
 | --- | --- | --- | --- |
-| ESP32-S3 pin labeled **18** | Servo signal (orange) | Jumper | PWM out, 3.3 V logic, 50 Hz. On the ESP32-S3-DevKitC-1 layout it is J1 pin 11 (between 17 and 8); go by the silkscreen label, not position. |
+| ESP32-C3 pin labeled **4** / **IO4** | Servo signal (orange) | Jumper | PWM out, 3.3 V logic, 50 Hz. On the ESP32-C3-DevKitM-1 layout it is J3 pin 11 (between IO5 and GND); go by the silkscreen label, not position. |
 | Pack **+5 V** (breakout `VBUS`/`5V`, or the cut cable's +5 V wire) | Servo power (red) | Breadboard + rail | Servo only. Nothing else on this rail. |
 | Pack **GND** (breakout `GND`, or the cut cable's ground wire) | Servo ground (brown) | Breadboard − rail | |
-| ESP32-S3 pin labeled **GND** / **G** | Pack GND (breadboard − rail) | Jumper | Common ground. Without it the signal has no reference and the servo jitters. |
-| Computer | ESP32-S3 USB port labeled **COM** / **UART** | USB cable | Powers the board and carries the serial monitor. On two-port boards, the other port (**USB** / **OTG**) does not show the sweep tool's output. |
+| ESP32-C3 pin labeled **GND** / **G** | Pack GND (breadboard − rail) | Jumper | Common ground. Without it the signal has no reference and the servo jitters. |
+| Computer | ESP32-C3 USB port | USB cable | Powers the board and carries the serial monitor. If a board has both a USB-UART port and a native USB/OTG port, use the one that appears as a serial port after plugging it in. |
 
 SG92R lead order on the 3-pin connector: brown (GND), red (+V), orange (signal). Confirm against the actual connector before power-up.
 
@@ -59,4 +59,4 @@ If it happens: press the pack's button to wake it and check the rail is back at 
 
 ## Pin choice
 
-GPIO 18 is a plain I/O on the ESP32-S3: not a strapping pin (0, 3, 45, 46), not USB (19, 20), not UART0 (43, 44), and not used by octal flash or PSRAM (26 to 37) on N8R8 / N16R8 modules. It is free for LEDC PWM.
+GPIO 4 is exposed on the ESP32-C3-DevKitM-1 header and is not one of the C3 strapping pins (2, 8, 9), the native USB pins (18, 19), or UART0 (20, 21). It can be driven by LEDC PWM. Board variants differ, so confirm that IO4 is exposed and not already used before wiring.

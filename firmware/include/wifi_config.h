@@ -1,6 +1,6 @@
 #pragma once
 
-// Wi-Fi settings for the control page. Defaults run the ESP32-S3 as its own
+// Wi-Fi settings for the control page. Defaults run the ESP32-C3 as its own
 // access point (AP). To join an existing network (STA) instead, copy
 // wifi_secrets.example.h to wifi_secrets.h (git-ignored) and fill it in.
 

@@ -1,6 +1,8 @@
 # Firmware
 
-PlatformIO project for the ESP32-S3 (Arduino framework). Run every command from this folder.
+PlatformIO project for the ESP32-C3 (Arduino framework). Run every command from this folder.
+
+The build target is the generic `esp32-c3-devkitm-1` and the servo signal defaults to GPIO 4. If Michael's physical C3 board is a different variant (for example a XIAO ESP32-C3), keep GPIO 4 if it is exposed and update `board` in `platformio.ini` to match that variant before flashing.
 
 | Env | What it is | Command |
 | --- | --- | --- |
@@ -45,7 +47,7 @@ After a reboot the network name and address stay the same; the phone rejoins on 
 ### Optional: join an existing network (station mode)
 
 1. Copy `include/wifi_secrets.example.h` to `include/wifi_secrets.h`. That file is git-ignored, so credentials never get committed.
-2. Uncomment and fill in `WIFI_STA_SSID` and `WIFI_STA_PASSWORD`. Use a 2.4 GHz network; the ESP32-S3 does not support 5 GHz.
+2. Uncomment and fill in `WIFI_STA_SSID` and `WIFI_STA_PASSWORD`. Use a 2.4 GHz network; the ESP32-C3 does not support 5 GHz.
 3. Run `pio run -e app -t upload` and open the monitor. It prints `STA mode: connected to "...", address http://<ip>/`.
 4. Open that address, or http://esp32-servo.local/, from a phone on the same network. For an address that survives reboots, reserve the board's IP in the router's DHCP settings.
 

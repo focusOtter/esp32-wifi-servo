@@ -6,7 +6,7 @@
   },
   {
     "title": "Calibrate the servo with a local sweep sketch",
-    "body": "Milestone: M1\n\nAcceptance criteria:\n- [ ] The ESP32-S3 generates 50 Hz PWM and starts near the center position.\n- [ ] A limited unloaded sweep establishes safe pulse endpoints without binding; the firmware limit values are documented.",
+    "body": "Milestone: M1\n\nAcceptance criteria:\n- [ ] The ESP32-C3 generates 50 Hz PWM and starts near the center position.\n- [ ] A limited unloaded sweep establishes safe pulse endpoints without binding; the firmware limit values are documented.",
     "labels": ["firmware"]
   },
   {
@@ -15,13 +15,13 @@
     "labels": ["hardware", "qa"]
   },
   {
-    "title": "Configure and document Wi-Fi for the ESP32-S3",
+    "title": "Configure and document Wi-Fi for the ESP32-C3",
     "body": "Milestone: M2\n\nAcceptance criteria:\n- [ ] The demo uses a documented AP or STA configuration with repeatable connection steps.\n- [ ] A phone can reach the device at its documented address after reboot. No private network credentials are committed.",
     "labels": ["firmware"]
   },
   {
     "title": "Serve the control page and assets from flash",
-    "body": "Milestone: M2\n\nAcceptance criteria:\n- [ ] GET / returns the control page from the ESP32-S3; any assets the page needs are served locally.\n- [ ] The page loads in a phone browser on the demo network without an internet connection.",
+    "body": "Milestone: M2\n\nAcceptance criteria:\n- [ ] GET / returns the control page from the ESP32-C3; any assets the page needs are served locally.\n- [ ] The page loads in a phone browser on the demo network without an internet connection.",
     "labels": ["firmware", "web"]
   },
   {
@@ -41,7 +41,7 @@
   },
   {
     "title": "Capture wiring photos and a short demo",
-    "body": "Milestone: M4\n\nAcceptance criteria:\n- [ ] A photo shows the ESP32-S3, servo, and external supply connections; a short clip shows a phone control moving the servo.\n- [ ] The project asset folder is linked in the plan and the README points to the approved demo assets.",
+    "body": "Milestone: M4\n\nAcceptance criteria:\n- [ ] A photo shows the ESP32-C3, servo, and external supply connections; a short clip shows a phone control moving the servo.\n- [ ] The project asset folder is linked in the plan and the README points to the approved demo assets.",
     "labels": ["content"]
   },
   {

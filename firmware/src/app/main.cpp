@@ -125,7 +125,7 @@ void startServer() {
 void setup() {
   Serial.begin(115200);
   delay(1500);
-  Serial.println("\nESP32-S3 Wi-Fi servo");
+  Serial.println("\nESP32-C3 Wi-Fi servo");
   if (!servoOut.begin(SERVO_PIN, SERVO_PWM_HZ, SERVO_PWM_BITS, kGuard, SERVO_CENTER_US)) {
     Serial.println("[servo] PWM setup failed");
   } else {

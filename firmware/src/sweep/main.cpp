@@ -204,7 +204,7 @@ void setup() {
   if (!servoOut.begin(SERVO_PIN, SERVO_PWM_HZ, SERVO_PWM_BITS, kGuard, SERVO_CENTER_US)) {
     Serial.println("[error] LEDC setup failed; servo output is off");
   }
-  Serial.println("ESP32-S3 servo sweep tool. Servo is at center.");
+  Serial.println("ESP32-C3 servo sweep tool. Servo is at center.");
   printStatus();
   printHelp();
   Serial.print("> ");

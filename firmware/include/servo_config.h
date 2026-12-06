@@ -4,11 +4,11 @@
 // Keep these values in sync with docs/PLAN.md and hardware/bench-notes.md.
 
 #ifndef SERVO_PIN
-#define SERVO_PIN 18
+#define SERVO_PIN 4
 #endif
 
 #define SERVO_PWM_HZ 50
-#define SERVO_PWM_BITS 14  // ESP32-S3 LEDC maximum
+#define SERVO_PWM_BITS 14  // ESP32-C3 LEDC maximum
 
 // Outer guard from PLAN.md. No command, calibration or otherwise, goes past these.
 #define SERVO_GUARD_MIN_US 500

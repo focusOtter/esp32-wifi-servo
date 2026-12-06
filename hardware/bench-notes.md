@@ -8,7 +8,7 @@ Results from [bench-steps.md](bench-steps.md). Fill in what was measured; leave 
 | --- | --- |
 | Board / module marking | pending |
 | USB port used for serial | pending |
-| GPIO 18 confirmed on silkscreen | pending |
+| GPIO 4 confirmed on silkscreen | pending |
 | Servo connector colors (in order) | pending |
 | Servo supply (battery pack make / model, output rating) | pending |
 | 5 V take-off (USB-A breakout or cut cable) | pending |
