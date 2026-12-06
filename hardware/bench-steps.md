@@ -2,20 +2,20 @@
 
 Exact steps for the person at the bench. Each step ends with what to send back; put the results in [bench-notes.md](bench-notes.md).
 
-You need: the ESP32-S3 board, the SG92R, jumpers, a breadboard, Michael's USB battery pack (charged) with a USB-A breakout or a spare USB-A cable to cut (see [wiring.md](wiring.md#getting-5-v-out-of-the-battery-pack)), a USB cable for the board, and a multimeter (required: it checks the pack's polarity before the servo is connected).
+You need: an ESP32-C3 board, the SG92R, jumpers, a breadboard, Michael's USB battery pack (charged) with a USB-A breakout or a spare USB-A cable to cut (see [wiring.md](wiring.md#getting-5-v-out-of-the-battery-pack)), a USB cable for the board, and a multimeter (required: it checks the pack's polarity before the servo is connected).
 
 ## 0. Check the board and battery pack
 
-1. Read the module marking on the ESP32-S3 board's metal can (for example `ESP32-S3-WROOM-1 N16R8`) and note how many USB ports the board has and their labels.
-2. Find the pin labeled **18** and a pin labeled **GND** on the board's silkscreen.
+1. Identify the ESP32-C3 board. Note any name printed on it (for example `SuperMini`, `XIAO`, `ESP32-C3-DevKitM-1`) and the marking on its chip or metal can. Look next to the USB port: if the only chip there is the ESP32-C3 itself, the board uses **built-in USB** (flash env `sweep`). If there is also a small chip marked `CP2102`, `CH340` or `CH343`, the board uses a **USB-to-serial chip** (flash env `sweep_uart`).
+2. Find the pin labeled **10** (or **GPIO10** / **IO10** / **D10**) and a pin labeled **GND** on the board's silkscreen.
 3. Note the battery pack's make and model, its USB-A output rating (for example "5 V 2.4 A"), and whether it has a low-current or "always on" mode. Note whether you are using a breakout or a cut cable. Then follow [wiring.md, "Getting 5 V out of the battery pack"](wiring.md#getting-5-v-out-of-the-battery-pack) to put the pack's 5 V and GND on the breadboard rails, with the servo not connected. Make the meter polarity check there, then unplug the pack.
 4. Note the servo connector's wire colors in order.
 
-**Send back:** module marking, USB port labels, "18 found: yes/no", the pack details, breakout or cut cable, the rail voltage and its sign (+ rail measured against − rail), and the servo wire colors.
+**Send back:** board name and chip marking, built-in USB or USB-to-serial chip (and which chip), "10 found: yes/no", the pack details, breakout or cut cable, the rail voltage and its sign (+ rail measured against − rail), and the servo wire colors.
 
 ## 1. Wire it
 
-Only after the step 0 meter check passes, and with everything unplugged (pack, board USB, servo), wire the servo and common ground as in [wiring.md](wiring.md). Plug in only the board's USB (COM / UART port) for now; keep the battery pack unplugged from the breadboard for now.
+Only after the step 0 meter check passes, and with everything unplugged (pack, board USB, servo), wire the servo and common ground as in [wiring.md](wiring.md). Plug in only the board's USB for now; keep the battery pack unplugged from the breadboard for now.
 
 **Send back:** a photo of the wiring.
 
@@ -27,13 +27,16 @@ On the Mac, in Terminal:
 brew install platformio            # or: pip3 install platformio
 git clone https://github.com/focusOtter/esp32-wifi-servo.git
 cd esp32-wifi-servo/firmware
-pio run -e sweep -t upload
+pio run -e sweep -t upload        # built-in USB boards (step 0)
+# pio run -e sweep_uart -t upload # boards with a CP2102 / CH340 / CH343 chip
 pio device monitor
 ```
 
-If the upload can't find the board, hold **BOOT**, tap **RST**, release **BOOT**, and run the upload again. After uploading, tap **RST** once with the monitor open.
+If the upload can't find the board, hold **BOOT** (may be labeled **B** or **9**), tap **RST** (or **R**), release **BOOT**, and run the upload again. On built-in USB boards the serial port name can change after a reset; if the monitor says the port is gone, quit it with `Ctrl+C` and run `pio device monitor` again. After uploading, tap **RST** once with the monitor open.
 
-You should see a `[boot] reset reason: ...` line, then `ESP32-S3 servo sweep tool. Servo is at center.` and the command list. Type `help` and Enter to see it again. `Ctrl+C` quits the monitor.
+If nothing prints at all after a reset, you probably flashed the wrong env for the board. Flash the other one (`sweep` or `sweep_uart`) and try again.
+
+You should see a `[boot] reset reason: ...` line, then `ESP32-C3 servo sweep tool. Servo is at center.` and the command list. Type `help` and Enter to see it again. `Ctrl+C` quits the monitor.
 
 **Send back:** the first lines printed after reset.
 

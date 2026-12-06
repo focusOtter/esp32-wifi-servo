@@ -6,9 +6,9 @@ Results from [bench-steps.md](bench-steps.md). Fill in what was measured; leave 
 
 | Item | Value |
 | --- | --- |
-| Board / module marking | pending |
-| USB port used for serial | pending |
-| GPIO 18 confirmed on silkscreen | pending |
+| ESP32-C3 board name / chip marking | pending |
+| Serial: built-in USB (`sweep`) or USB-to-serial chip (`sweep_uart`) | pending |
+| GPIO 10 confirmed on silkscreen | pending |
 | Servo connector colors (in order) | pending |
 | Servo supply (battery pack make / model, output rating) | pending |
 | 5 V take-off (USB-A breakout or cut cable) | pending |
