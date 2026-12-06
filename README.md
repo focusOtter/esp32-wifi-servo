@@ -1,11 +1,11 @@
 # ESP32 Wi-Fi Servo
 
-An [Espressif ESP32-C3](https://www.espressif.com/en/products/socs/esp32-c3) serves a web page over Wi-Fi. Open the page on a phone or computer, then use a slider or angle preset buttons to move an SG92R servo. The ESP32 handles both the web page and the servo signal, so no separate web server is needed.
+An [Espressif ESP32-C3](https://www.espressif.com/en/products/socs/esp32-c3) serves a web page over Wi-Fi. Open the page on a phone or computer, then use the controls to move two SG92R servos: pan and tilt for a printed eye mechanism. The ESP32 handles both the web page and the servo signal, so no separate web server is needed.
 
 ## Parts on hand
 
 - ESP32-C3 development board
-- SG92R micro servo
+- Two SG92R micro servos (pan and tilt)
 - Jumper wires
 - USB battery pack for servo power (5 V via a USB-A breakout or cut USB cable)
 
@@ -15,8 +15,10 @@ An [Espressif ESP32-C3](https://www.espressif.com/en/products/socs/esp32-c3) ser
 flowchart LR
     browser["Phone or computer browser"] <-->|HTTP and WebSocket over Wi-Fi| esp["ESP32-C3"]
     esp -->|GPIO 10| pwm["50 Hz PWM signal"]
-    pwm --> servo["SG92R servo"]
+    pwm --> servo["SG92R pan servo"]
+    esp -->|GPIO 3| tilt["SG92R tilt servo"]
     power["USB battery pack (5 V)"] -->|5 V and ground| servo
+    power -->|5 V and ground| tilt
     power ---|Common ground| esp
 ```
 
@@ -26,7 +28,7 @@ See [hardware/wiring.md](hardware/wiring.md) for the full diagram and pin notes.
 
 | Servo lead | Connect to | Notes |
 | --- | --- | --- |
-| Signal (orange) | ESP32-C3 GPIO 10 | 50 Hz PWM output. |
+| Signal (orange) | ESP32-C3 GPIO 10 (pan) or GPIO 3 (tilt) | 50 Hz PWM output. |
 | Power (red) | Battery pack +5 V | Never the ESP32's 3.3 V pin, and never the board's 5V pin. |
 | Ground (brown) | Battery pack ground and ESP32-C3 GND | The servo and ESP32 must share a ground reference. |
 

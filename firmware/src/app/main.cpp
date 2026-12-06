@@ -1,5 +1,5 @@
 // Wi-Fi servo controller: joins or creates the demo network, serves the
-// control page from LittleFS and moves the servo on /ws angle commands.
+// control page from LittleFS and moves the pan/tilt servos on /ws commands.
 
 #include <Arduino.h>
 #include <ESPAsyncWebServer.h>
@@ -10,7 +10,7 @@
 #include <atomic>
 
 #include "ServoPwm.h"
-#include "angle_command.h"
+#include "axis_command.h"
 #include "fallback_page.h"
 #include "servo_config.h"
 #include "wifi_config.h"
@@ -18,15 +18,20 @@
 namespace {
 
 constexpr servo::PulseLimits kGuard{SERVO_GUARD_MIN_US, SERVO_GUARD_MAX_US};
-constexpr servo::PulseLimits kCalibrated{SERVO_MIN_US, SERVO_MAX_US};
-constexpr int kNoAngle = -1;
+constexpr servo::PulseLimits kPanCalibrated{SERVO_PAN_MIN_US, SERVO_PAN_MAX_US};
+constexpr servo::PulseLimits kTiltCalibrated{SERVO_TILT_MIN_US, SERVO_TILT_MAX_US};
+constexpr int kNoAngle = servo::kAxisUnset;
 
 AsyncWebServer server(80);
 AsyncWebSocket ws("/ws");
-ServoPwm servoOut;
-// Written by the AsyncTCP task, applied by loop(): only the latest command
-// matters when a slider sends faster than the servo can follow.
-std::atomic<int> pendingAngle{kNoAngle};
+ServoPwm panServo;
+ServoPwm tiltServo;
+// Written by the AsyncTCP task, applied by loop(): only the latest value per
+// axis matters when a pad or slider sends faster than the servos can follow.
+std::atomic<int> pendingPan{kNoAngle};
+std::atomic<int> pendingTilt{kNoAngle};
+
+int orient(int angle, bool invert) { return invert ? servo::kMaxAngle - angle : angle; }
 
 void onWsEvent(AsyncWebSocket *, AsyncWebSocketClient *client, AwsEventType type, void *arg,
                uint8_t *data, size_t len) {
@@ -45,15 +50,16 @@ void onWsEvent(AsyncWebSocket *, AsyncWebSocketClient *client, AwsEventType type
     Serial.printf("[ws] client %u: ignored non-text or fragmented frame\n", client->id());
     return;
   }
-  int angle = kNoAngle;
-  const servo::AngleParse result =
-      servo::parseAngleCommand(reinterpret_cast<const char *>(data), len, angle);
-  if (result != servo::AngleParse::Ok) {
-    Serial.printf("[ws] client %u: rejected (%s), servo not moved\n", client->id(),
-                  servo::angleParseName(result));
+  servo::AxisCommand cmd;
+  const servo::AxisParse result =
+      servo::parseAxisCommand(reinterpret_cast<const char *>(data), len, cmd);
+  if (result != servo::AxisParse::Ok) {
+    Serial.printf("[ws] client %u: rejected (%s), servos not moved\n", client->id(),
+                  servo::axisParseName(result));
     return;
   }
-  pendingAngle.store(angle);
+  if (cmd.pan != kNoAngle) pendingPan.store(cmd.pan);
+  if (cmd.tilt != kNoAngle) pendingTilt.store(cmd.tilt);
 }
 
 bool connectStation() {
@@ -126,21 +132,28 @@ void setup() {
   Serial.begin(115200);
   delay(1500);
   Serial.println("\nESP32-C3 Wi-Fi servo");
-  if (!servoOut.begin(SERVO_PIN, SERVO_PWM_HZ, SERVO_PWM_BITS, kGuard, SERVO_CENTER_US)) {
+  if (!panServo.begin(SERVO_PAN_PIN, SERVO_PWM_HZ, SERVO_PWM_BITS, kGuard, SERVO_CENTER_US, 0) ||
+      !tiltServo.begin(SERVO_TILT_PIN, SERVO_PWM_HZ, SERVO_PWM_BITS, kGuard, SERVO_CENTER_US, 2)) {
     Serial.println("[servo] PWM setup failed");
   } else {
-    Serial.printf("[servo] GPIO %d at center (%d us); 0-180 maps to %d-%d us\n", SERVO_PIN,
-                  SERVO_CENTER_US, SERVO_MIN_US, SERVO_MAX_US);
+    Serial.printf("[servo] pan GPIO %d (%d-%d us), tilt GPIO %d (%d-%d us), both at center\n",
+                  SERVO_PAN_PIN, SERVO_PAN_MIN_US, SERVO_PAN_MAX_US, SERVO_TILT_PIN,
+                  SERVO_TILT_MIN_US, SERVO_TILT_MAX_US);
   }
   startWifi();
   startServer();
 }
 
 void loop() {
-  const int angle = pendingAngle.exchange(kNoAngle);
-  if (angle != kNoAngle) {
-    servoOut.writeAngle(angle, kCalibrated);
-    Serial.printf("[servo] angle %d -> %u us\n", angle, servoOut.pulseUs());
+  const int pan = pendingPan.exchange(kNoAngle);
+  if (pan != kNoAngle) {
+    panServo.writeAngle(orient(pan, SERVO_PAN_INVERT), kPanCalibrated);
+    Serial.printf("[servo] pan %d -> %u us\n", pan, panServo.pulseUs());
+  }
+  const int tilt = pendingTilt.exchange(kNoAngle);
+  if (tilt != kNoAngle) {
+    tiltServo.writeAngle(orient(tilt, SERVO_TILT_INVERT), kTiltCalibrated);
+    Serial.printf("[servo] tilt %d -> %u us\n", tilt, tiltServo.pulseUs());
   }
   static uint32_t lastCleanup = 0;
   if (millis() - lastCleanup > 1000) {

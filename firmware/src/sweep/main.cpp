@@ -20,8 +20,17 @@ RTC_NOINIT_ATTR uint32_t rtcMagic;
 RTC_NOINIT_ATTR uint32_t rtcBootsSincePowerOn;
 RTC_NOINIT_ATTR uint32_t rtcBrownoutsSincePowerOn;
 
-ServoPwm servoOut;
-servo::PulseLimits marked{SERVO_MIN_US, SERVO_MAX_US};
+struct Axis {
+  const char *name;
+  int pin;
+  const char *macro;
+  ServoPwm out;
+  servo::PulseLimits marked;
+};
+Axis axes[2] = {{"pan", SERVO_PAN_PIN, "PAN", {}, {SERVO_PAN_MIN_US, SERVO_PAN_MAX_US}},
+                {"tilt", SERVO_TILT_PIN, "TILT", {}, {SERVO_TILT_MIN_US, SERVO_TILT_MAX_US}}};
+size_t selected = 0;
+Axis &cur() { return axes[selected]; }
 uint16_t stepUs = 10;
 String line;
 
@@ -66,14 +75,15 @@ void reportBoot() {
 }
 
 void printStatus() {
-  Serial.printf("pulse %u us | step %u us | min %u us | max %u us | guard %u-%u us | GPIO %d\n",
-                servoOut.pulseUs(), stepUs, marked.minUs, marked.maxUs, kGuard.minUs, kGuard.maxUs,
-                SERVO_PIN);
+  Serial.printf("[%s] pulse %u us | step %u us | min %u us | max %u us | guard %u-%u us | GPIO %d\n",
+                cur().name, cur().out.pulseUs(), stepUs, cur().marked.minUs, cur().marked.maxUs, kGuard.minUs,
+                kGuard.maxUs, cur().pin);
 }
 
 void printHelp() {
   Serial.println(
-      "Commands (press Enter after each):\n"
+      "Commands (press Enter after each); they move the selected servo:\n"
+      "  servo 1|2  select servo 1 (pan, GPIO " + String(SERVO_PAN_PIN) + ") or 2 (tilt, GPIO " + String(SERVO_TILT_PIN) + ")\n"
       "  c          go to center (" + String(SERVO_CENTER_US) + " us)\n"
       "  p <us>     go to a pulse width, e.g. p 1200\n"
       "  + / -      move one step up / down\n"
@@ -81,13 +91,14 @@ void printHelp() {
       "  min / max  mark the current pulse as the safe min / max endpoint\n"
       "  sweep [n]  slow sweep min -> max -> min, n times (default 1)\n"
       "  stress [n] fast min <-> max direction changes, n cycles (default 20)\n"
-      "  show       print current values and the servo_config.h lines to copy\n"
+      "  stress both [n]  the same on both servos at once (power check)\n"
+      "  show       print both servos' values and the servo_config.h lines to copy\n"
       "  boot       print the last reset reason again\n"
       "  help       this list");
 }
 
 void moveTo(long us) {
-  servoOut.writePulseUs(servo::clampPulseUs(us, kGuard));
+  cur().out.writePulseUs(servo::clampPulseUs(us, kGuard));
   printStatus();
 }
 
@@ -125,25 +136,25 @@ bool parseNumber(const String &text, long &out) {
 }
 
 bool rampTo(uint16_t target) {
-  uint16_t us = servoOut.pulseUs();
+  uint16_t us = cur().out.pulseUs();
   while (us != target) {
     if (us < target) us = (target - us > kSweepStepUs) ? us + kSweepStepUs : target;
     else us = (us - target > kSweepStepUs) ? us - kSweepStepUs : target;
-    servoOut.writePulseUs(us);
+    cur().out.writePulseUs(us);
     if (!waitOrAbort(kSweepStepMs)) return false;
   }
   return true;
 }
 
 void sweep(long cycles) {
-  if (marked.minUs >= marked.maxUs) {
+  if (cur().marked.minUs >= cur().marked.maxUs) {
     Serial.println("min must be below max");
     return;
   }
-  Serial.printf("sweeping %u <-> %u us, %ld cycle(s); type anything + Enter to stop and center\n", marked.minUs,
-                marked.maxUs, cycles);
+  Serial.printf("sweeping %u <-> %u us, %ld cycle(s); type anything + Enter to stop and center\n", cur().marked.minUs,
+                cur().marked.maxUs, cycles);
   for (long i = 1; i <= cycles; i++) {
-    if (!rampTo(marked.minUs) || !rampTo(marked.maxUs) || !rampTo(marked.minUs)) {
+    if (!rampTo(cur().marked.minUs) || !rampTo(cur().marked.maxUs) || !rampTo(cur().marked.minUs)) {
       stopAndCenter();
       return;
     }
@@ -153,17 +164,17 @@ void sweep(long cycles) {
 }
 
 void stress(long cycles) {
-  if (marked.minUs >= marked.maxUs) {
+  if (cur().marked.minUs >= cur().marked.maxUs) {
     Serial.println("min must be below max");
     return;
   }
   Serial.printf("stress: jumping %u <-> %u us, %ld cycle(s), %lu ms dwell; anything + Enter stops and centers\n",
-                marked.minUs, marked.maxUs, cycles, (unsigned long)kStressDwellMs);
+                cur().marked.minUs, cur().marked.maxUs, cycles, (unsigned long)kStressDwellMs);
   const uint32_t start = millis();
   for (long i = 1; i <= cycles; i++) {
-    servoOut.writePulseUs(marked.maxUs);
+    cur().out.writePulseUs(cur().marked.maxUs);
     if (!waitOrAbort(kStressDwellMs)) { stopAndCenter(); return; }
-    servoOut.writePulseUs(marked.minUs);
+    cur().out.writePulseUs(cur().marked.minUs);
     if (!waitOrAbort(kStressDwellMs)) { stopAndCenter(); return; }
     Serial.printf("  cycle %ld/%ld ok, %lu ms\n", i, cycles, (unsigned long)(millis() - start));
   }
@@ -171,11 +182,41 @@ void stress(long cycles) {
   moveTo(SERVO_CENTER_US);
 }
 
+void centerBoth() {
+  for (Axis &a : axes) a.out.writePulseUs(SERVO_CENTER_US);
+  Serial.println("both servos at center");
+}
+
+void stressBoth(long cycles) {
+  for (const Axis &a : axes) {
+    if (a.marked.minUs >= a.marked.maxUs) {
+      Serial.printf("%s: min must be below max\n", a.name);
+      return;
+    }
+  }
+  Serial.printf("stress both: pan %u <-> %u us and tilt %u <-> %u us together, %ld cycle(s); anything + Enter stops and centers\n",
+                axes[0].marked.minUs, axes[0].marked.maxUs, axes[1].marked.minUs, axes[1].marked.maxUs, cycles);
+  const uint32_t start = millis();
+  for (long i = 1; i <= cycles; i++) {
+    for (Axis &a : axes) a.out.writePulseUs(a.marked.maxUs);
+    if (!waitOrAbort(kStressDwellMs)) { Serial.println("stopped"); centerBoth(); return; }
+    for (Axis &a : axes) a.out.writePulseUs(a.marked.minUs);
+    if (!waitOrAbort(kStressDwellMs)) { Serial.println("stopped"); centerBoth(); return; }
+    Serial.printf("  cycle %ld/%ld ok, %lu ms\n", i, cycles, (unsigned long)(millis() - start));
+  }
+  Serial.println("stress both done with no reset. A brownout would have rebooted the board and printed [boot].");
+  centerBoth();
+}
+
 void show() {
-  printStatus();
-  Serial.printf("Paste into firmware/include/servo_config.h:\n"
-                "#define SERVO_MIN_US %u\n#define SERVO_MAX_US %u\n",
-                marked.minUs, marked.maxUs);
+  const size_t was = selected;
+  for (selected = 0; selected < 2; selected++) printStatus();
+  selected = was;
+  Serial.println("Paste into firmware/include/servo_config.h:");
+  for (const Axis &a : axes) {
+    Serial.printf("#define SERVO_%s_MIN_US %u\n#define SERVO_%s_MAX_US %u\n", a.macro, a.marked.minUs, a.macro,
+                  a.marked.maxUs);
+  }
 }
 
 void handle(String cmd) {
@@ -188,13 +229,16 @@ void handle(String cmd) {
   long n = 0;
   if (verb == "c") moveTo(SERVO_CENTER_US);
   else if (verb == "p" && parseNumber(arg, n)) moveTo(n);
-  else if (verb == "+") moveTo((long)servoOut.pulseUs() + stepUs);
-  else if (verb == "-") moveTo((long)servoOut.pulseUs() - stepUs);
+  else if (verb == "+") moveTo((long)cur().out.pulseUs() + stepUs);
+  else if (verb == "-") moveTo((long)cur().out.pulseUs() - stepUs);
   else if (verb == "step" && parseNumber(arg, n) && n >= 1 && n <= 100) { stepUs = n; printStatus(); }
-  else if (verb == "min") { marked.minUs = servoOut.pulseUs(); printStatus(); }
-  else if (verb == "max") { marked.maxUs = servoOut.pulseUs(); printStatus(); }
+  else if (verb == "min") { cur().marked.minUs = cur().out.pulseUs(); printStatus(); }
+  else if (verb == "max") { cur().marked.maxUs = cur().out.pulseUs(); printStatus(); }
   else if (verb == "sweep" && arg.isEmpty()) sweep(1);
   else if (verb == "sweep" && parseNumber(arg, n) && n >= 1) sweep(n);
+  else if (verb == "servo" && (arg == "1" || arg == "2")) { selected = arg == "1" ? 0 : 1; printStatus(); }
+  else if (verb == "stress" && arg == "both") stressBoth(20);
+  else if (verb == "stress" && arg.startsWith("both ") && parseNumber(arg.substring(5), n) && n >= 1) stressBoth(n);
   else if (verb == "stress" && arg.isEmpty()) stress(20);
   else if (verb == "stress" && parseNumber(arg, n) && n >= 1) stress(n);
   else if (verb == "show") show();
@@ -209,10 +253,12 @@ void setup() {
   Serial.begin(115200);
   delay(1500);  // give the USB serial monitor time to attach
   reportBoot();
-  if (!servoOut.begin(SERVO_PIN, SERVO_PWM_HZ, SERVO_PWM_BITS, kGuard, SERVO_CENTER_US)) {
-    Serial.println("[error] LEDC setup failed; servo output is off");
+  for (size_t i = 0; i < 2; i++) {
+    if (!axes[i].out.begin(axes[i].pin, SERVO_PWM_HZ, SERVO_PWM_BITS, kGuard, SERVO_CENTER_US, i * 2)) {
+      Serial.printf("[error] LEDC setup failed for %s; that servo output is off\n", axes[i].name);
+    }
   }
-  Serial.println("ESP32-C3 servo sweep tool. Servo is at center.");
+  Serial.println("ESP32-C3 servo sweep tool. Both servos are at center; servo 1 (pan) is selected.");
   printStatus();
   printHelp();
   Serial.print("> ");
