@@ -132,13 +132,16 @@ void setup() {
   Serial.begin(115200);
   delay(1500);
   Serial.println("\nESP32-C3 Wi-Fi servo");
-  if (!panServo.begin(SERVO_PAN_PIN, SERVO_PWM_HZ, SERVO_PWM_BITS, kGuard, SERVO_CENTER_US, 0) ||
-      !tiltServo.begin(SERVO_TILT_PIN, SERVO_PWM_HZ, SERVO_PWM_BITS, kGuard, SERVO_CENTER_US, 2)) {
+  // Boot at the same pulse a 90 command gives, so center stays put after calibration.
+  const uint16_t panCenter = servo::angleToPulseUs(orient(90, SERVO_PAN_INVERT), kPanCalibrated);
+  const uint16_t tiltCenter = servo::angleToPulseUs(orient(90, SERVO_TILT_INVERT), kTiltCalibrated);
+  if (!panServo.begin(SERVO_PAN_PIN, SERVO_PWM_HZ, SERVO_PWM_BITS, kGuard, panCenter, 0) ||
+      !tiltServo.begin(SERVO_TILT_PIN, SERVO_PWM_HZ, SERVO_PWM_BITS, kGuard, tiltCenter, 2)) {
     Serial.println("[servo] PWM setup failed");
   } else {
-    Serial.printf("[servo] pan GPIO %d (%d-%d us), tilt GPIO %d (%d-%d us), both at center\n",
+    Serial.printf("[servo] pan GPIO %d (%d-%d us), tilt GPIO %d (%d-%d us), at 90/90 (%u/%u us)\n",
                   SERVO_PAN_PIN, SERVO_PAN_MIN_US, SERVO_PAN_MAX_US, SERVO_TILT_PIN,
-                  SERVO_TILT_MIN_US, SERVO_TILT_MAX_US);
+                  SERVO_TILT_MIN_US, SERVO_TILT_MAX_US, panCenter, tiltCenter);
   }
   startWifi();
   startServer();
