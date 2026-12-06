@@ -45,6 +45,8 @@ void test_angle_must_stand_alone() {
   expectReject("{\"angle\":30,\"pan\":40}", AxisParse::AngleConflict);
   expectReject("{\"angle\":30,\"tilt\":40}", AxisParse::AngleConflict);
   expectReject("{\"angle\":30,\"pan\":40,\"tilt\":50}", AxisParse::AngleConflict);
+  expectReject("{\"angle\":30,\"pan\":null}", AxisParse::AngleConflict);
+  expectReject("{\"angle\":30,\"tilt\":null}", AxisParse::AngleConflict);
 }
 
 void test_one_bad_axis_rejects_frame() {
@@ -60,7 +62,9 @@ void test_one_bad_axis_rejects_frame() {
 void test_missing_axis() {
   expectReject("{}", AxisParse::MissingAxis);
   expectReject("{\"Pan\":90}", AxisParse::MissingAxis);
-  expectReject("{\"pan\":null,\"tilt\":null}", AxisParse::MissingAxis);
+  expectReject("{\"pan\":null,\"tilt\":null}", AxisParse::NotInteger);
+  expectReject("{\"pan\":90,\"tilt\":null}", AxisParse::NotInteger);
+  expectReject("{\"angle\":null}", AxisParse::NotInteger);
 }
 
 void test_malformed_and_non_object() {

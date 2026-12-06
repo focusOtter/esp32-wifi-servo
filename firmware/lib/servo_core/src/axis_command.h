@@ -2,8 +2,9 @@
 
 // Parses one /ws text frame, contract v2 (docs/PLAN.md): a JSON object with
 // "pan" and/or "tilt", each an integer from 0 to 180. Legacy {"angle":N} means
-// {"pan":N} and must be sent on its own. Any problem rejects the whole frame,
-// so neither servo moves. Unknown keys are ignored.
+// {"pan":N} and must be sent on its own. A key that is present must hold a
+// valid value (null included); any problem rejects the whole frame, so
+// neither servo moves. Unknown keys are ignored.
 
 #include <ArduinoJson.h>
 #include <math.h>
@@ -53,19 +54,23 @@ inline AxisParse parseAxisCommand(const char *text, size_t len, AxisCommand &out
   JsonDocument doc;
   if (deserializeJson(doc, text, len) != DeserializationError::Ok) return AxisParse::InvalidJson;
   if (!doc.is<JsonObject>()) return AxisParse::NotObject;
-  JsonVariant angle = doc["angle"];
-  JsonVariant pan = doc["pan"];
-  JsonVariant tilt = doc["tilt"];
-  if (!angle.isNull() && (!pan.isNull() || !tilt.isNull())) return AxisParse::AngleConflict;
-  if (!angle.isNull()) pan = angle;
-  if (pan.isNull() && tilt.isNull()) return AxisParse::MissingAxis;
+  JsonVariant angle, pan, tilt;
+  bool hasAngle = false, hasPan = false, hasTilt = false;
+  for (JsonPair kv : doc.as<JsonObject>()) {
+    if (kv.key() == "angle") { angle = kv.value(); hasAngle = true; }
+    else if (kv.key() == "pan") { pan = kv.value(); hasPan = true; }
+    else if (kv.key() == "tilt") { tilt = kv.value(); hasTilt = true; }
+  }
+  if (hasAngle && (hasPan || hasTilt)) return AxisParse::AngleConflict;
+  if (hasAngle) { pan = angle; hasPan = true; }
+  if (!hasPan && !hasTilt) return AxisParse::MissingAxis;
 
   AxisCommand cmd;
-  if (!pan.isNull()) {
+  if (hasPan) {
     const AxisParse r = parseAxisValue(pan, cmd.pan);
     if (r != AxisParse::Ok) return r;
   }
-  if (!tilt.isNull()) {
+  if (hasTilt) {
     const AxisParse r = parseAxisValue(tilt, cmd.tilt);
     if (r != AxisParse::Ok) return r;
   }
