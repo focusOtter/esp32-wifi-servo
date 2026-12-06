@@ -81,7 +81,7 @@ void startServer() {
 void setup() {
   Serial.begin(115200);
   delay(1500);
-  Serial.println("\nESP32-S3 Wi-Fi servo");
+  Serial.println("\nESP32-C3 Wi-Fi servo");
   startWifi();
   startServer();
 }

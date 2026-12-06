@@ -1,12 +1,15 @@
 # Firmware
 
-PlatformIO project for the ESP32-S3 (Arduino framework). Run every command from this folder.
+PlatformIO project for the ESP32-C3 (Arduino framework). Run every command from this folder.
 
 | Env | What it is | Command |
 | --- | --- | --- |
 | `sweep` | M1 serial tool for calibration and power checks | `pio run -e sweep -t upload && pio device monitor` |
 | `app` | Wi-Fi controller: serves the control page | see below |
+| `sweep_uart`, `app_uart` | Same two, for C3 boards with a CP2102 / CH340 / CH343 USB-to-serial chip (for example the ESP32-C3-DevKitM-1) | replace `sweep` / `app` in the commands |
 | `native` | Host unit tests, no board needed | `pio test -e native` |
+
+The default `sweep` and `app` envs send the serial monitor over the C3's built-in USB (SuperMini, XIAO and similar boards). If the monitor prints nothing after a reset, the board probably has a USB-to-serial chip: flash the `_uart` env instead.
 
 Pin, PWM and pulse limits live in [`include/servo_config.h`](include/servo_config.h). Wi-Fi settings live in [`include/wifi_config.h`](include/wifi_config.h).
 
@@ -45,10 +48,12 @@ After a reboot the network name and address stay the same; the phone rejoins on 
 ### Optional: join an existing network (station mode)
 
 1. Copy `include/wifi_secrets.example.h` to `include/wifi_secrets.h`. That file is git-ignored, so credentials never get committed.
-2. Uncomment and fill in `WIFI_STA_SSID` and `WIFI_STA_PASSWORD`. Use a 2.4 GHz network; the ESP32-S3 does not support 5 GHz.
+2. Uncomment and fill in `WIFI_STA_SSID` and `WIFI_STA_PASSWORD`. Use a 2.4 GHz network; the ESP32-C3 does not support 5 GHz.
 3. Run `pio run -e app -t upload` and open the monitor. It prints `STA mode: connected to "...", address http://<ip>/`.
 4. Open that address, or http://esp32-servo.local/, from a phone on the same network. For an address that survives reboots, reserve the board's IP in the router's DHCP settings.
 
 If the network can't be joined within 20 seconds, the board falls back to the demo access point above and says so on the monitor.
 
 `wifi_secrets.h` can also change the access point's name or password (`WIFI_AP_SSID`, `WIFI_AP_PASSWORD`, 8 to 63 characters).
+
+If the phone can't see or join the network, or keeps dropping it, the board's antenna may be too weak, which is common on small C3 SuperMini boards. Keep the phone within a few metres of the board and away from the battery pack and its leads.
