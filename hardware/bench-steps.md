@@ -66,7 +66,7 @@ If a step goes wrong, type `c` to go back to center, or unplug the battery pack.
 
 **Send back:** idle voltage, lowest voltage during stress, whether any `[boot]` line appeared mid-run and its reason, whether the servo ever twitched or stalled or the pack's lights flickered, and whether the pack shut off during step 7 (after how long, and whether low-current mode fixed it).
 
-Pass: no resets, the servo rail stays at 4.5 V or higher, and the pack stays on through a 2-minute idle, in low-current mode if needed. A pack shutoff on its own is not a brownout. If it can't be avoided, note it, and wake the pack before each test. The capacitor is only for voltage sag under load: if the rail drops below 4.5 V or the servo stutters during `stress 20` (steps 3–6), unplug the pack, add the capacitor described in [wiring.md](wiring.md), and repeat steps 1–6. A pack that turns off while idle is handled in step 7, not with the capacitor.
+Pass: no resets, the servo rail stays at 4.6 V or higher, and the pack stays on through a 2-minute idle, in low-current mode if needed. A pack shutoff on its own is not a brownout. If it can't be avoided, note it, and wake the pack before each test. The capacitor is only for voltage sag under load: if the rail drops below 4.6 V or the servo stutters during `stress 20` (steps 3–6), unplug the pack, add the capacitor described in [wiring.md](wiring.md), and repeat steps 1–6. A pack that turns off while idle is handled in step 7, not with the capacitor.
 
 ## 5. Second servo (tilt, #19)
 
@@ -77,6 +77,8 @@ Pass: no resets, the servo rail stays at 4.5 V or higher, and the pack stays on 
 5. With the meter on the rails as in step 4.1, type `stress both 20`. Both servos jump at the same moment. Note the lowest voltage and any `[boot]` line. After a reset, restore both servos' endpoints (`servo 1`, then `servo 2`, as in step 4.5) and run it once more.
 6. Type `c`, then `servo 2` and `c`, and repeat the 2-minute idle check from step 4.7 with both servos fitted.
 
+Record the results in the second-servo sections of [bench-notes.md](bench-notes.md).
+
 **Send back:** "3 found: yes/no", the four `#define` lines from `show`, the lowest voltage during `stress both 20`, any `[boot]` line and its reason, and whether the pack shut off during the idle check.
 
-Pass: the same as step 4. If `stress both` drops the rail below 4.5 V or resets the board, move to the pack's highest-rated port, add the capacitor from [wiring.md](wiring.md), and repeat step 5.5.
+Pass: the same as step 4. If `stress both` drops the rail below 4.6 V or resets the board, move to the pack's highest-rated port, add the capacitor from [wiring.md](wiring.md), and repeat step 5.5.

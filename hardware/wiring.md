@@ -58,7 +58,7 @@ If it happens: press the pack's button to wake it and check the rail is back at 
 - Wire with both the USB cable and the battery pack disconnected.
 - Leave the servo unloaded for M1. A horn is fine; nothing attached to it, nothing in its path.
 - Pack output: 5 V USB, at least 1 A (most packs give 2 A or more). An SG92R can draw several hundred mA when it starts moving or stalls, so with two servos use the pack's highest-rated port (2 A or more if it has one).
-- If the servo rail sags (see [bench-steps.md](bench-steps.md) step 4), add an electrolytic capacitor (100 µF or larger, 10 V or higher) across the servo + and − rails right at the servo, observing polarity.
+- If the servo rail sags below 4.6 V under load (see [bench-steps.md](bench-steps.md) steps 4 and 5), add an electrolytic capacitor (470–1000 µF, 10 V or higher) across the servo + and − rails near the servos, observing polarity. It isn't in the inventory, so buy one only if the check fails.
 
 ## Pin choice
 
