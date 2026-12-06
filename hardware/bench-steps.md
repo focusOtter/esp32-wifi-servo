@@ -32,7 +32,7 @@ pio run -e sweep -t upload        # built-in USB boards (step 0)
 pio device monitor
 ```
 
-If the upload can't find the board, hold **BOOT** (may be labeled **B** or **9**), tap **RST** (or **R**), release **BOOT**, and run the upload again. On built-in USB boards the serial port name can change after a reset; if the monitor says the port is gone, quit it with `Ctrl+C` and run `pio device monitor` again. After uploading, tap **RST** once with the monitor open.
+If the upload can't find the board, hold **BOOT** (may be labeled **B** or **9**), tap **RST** (or **R**), release **BOOT**, and run the upload again. On built-in USB boards the serial port name can change after a reset; if the monitor says the port is gone, quit it with `Ctrl+C` and run `pio device monitor` again. A reset can also print the `[boot]` line before the monitor reconnects, so after any reconnect type `boot` and Enter to print the last reset reason again. After uploading, tap **RST** once with the monitor open.
 
 If nothing prints at all after a reset, you probably flashed the wrong env for the board. Flash the other one (`sweep` or `sweep_uart`) and try again.
 
@@ -59,7 +59,7 @@ If a step goes wrong, type `c` to go back to center, or unplug the battery pack.
 1. Set the multimeter to DC volts and probe the servo's red and brown wires at the breadboard. Use MIN/MAX mode if it has one.
 2. Type `c` so the servo sits idle at center, then note the voltage.
 3. Type `stress 20`. The servo jumps between min and max 20 times.
-4. Watch the multimeter for the lowest reading during the jumps, and watch the monitor: every cycle should print `cycle N/20 ok`. A `[boot]` line in the middle means the board reset. Write down its reset reason (`BROWNOUT` is the one that matters).
+4. Watch the multimeter for the lowest reading during the jumps, and watch the monitor: every cycle should print `cycle N/20 ok`. A `[boot]` line in the middle means the board reset. On a built-in USB board a reset can instead drop the monitor (port gone, or output stops); reconnect and type `boot` to see the reason. Write down its reset reason (`BROWNOUT` is the one that matters).
 5. If the board reset, it has forgotten the endpoints from step 3 and is back on the 1000–2000 µs placeholders. Restore them before running anything else: type `p <min µs>` then `min`, then `p <max µs>` then `max`, using the two numbers from your step 3 `show` output. Type `show` and check both `#define` lines match.
 6. Run `stress 20` two more times. Repeat step 5 after any reset.
 7. Auto-shutoff check: type `c` and leave the servo idle for 2 minutes without typing anything. Watch the pack's lights and the multimeter. Then type `+` and Enter, then `-` and Enter. If the servo doesn't move, the rail reads 0 V, and no `[boot]` line appeared, the pack has switched itself off (see [wiring.md](wiring.md#pack-auto-shutoff)). Note roughly how long it took, wake the pack, and turn on its low-current mode if it has one. Then repeat this step once.

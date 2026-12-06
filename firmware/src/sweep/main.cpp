@@ -41,8 +41,20 @@ const char *resetReasonName(esp_reset_reason_t r) {
   }
 }
 
+esp_reset_reason_t bootReason = ESP_RST_UNKNOWN;
+
+void printBootReport() {
+  Serial.printf("\n[boot] reset reason: %s | boots since power-on: %lu | brownouts: %lu\n",
+                resetReasonName(bootReason), (unsigned long)rtcBootsSincePowerOn,
+                (unsigned long)rtcBrownoutsSincePowerOn);
+  if (bootReason == ESP_RST_BROWNOUT) {
+    Serial.println("[boot] *** The last reset was a BROWNOUT. Record it in hardware/bench-notes.md. ***");
+  }
+}
+
 void reportBoot() {
   const esp_reset_reason_t reason = esp_reset_reason();
+  bootReason = reason;
   if (reason == ESP_RST_POWERON || rtcMagic != kBootMagic) {
     rtcMagic = kBootMagic;
     rtcBootsSincePowerOn = 0;
@@ -50,13 +62,7 @@ void reportBoot() {
   }
   rtcBootsSincePowerOn++;
   if (reason == ESP_RST_BROWNOUT) rtcBrownoutsSincePowerOn++;
-
-  Serial.printf("\n[boot] reset reason: %s | boots since power-on: %lu | brownouts: %lu\n",
-                resetReasonName(reason), (unsigned long)rtcBootsSincePowerOn,
-                (unsigned long)rtcBrownoutsSincePowerOn);
-  if (reason == ESP_RST_BROWNOUT) {
-    Serial.println("[boot] *** The last reset was a BROWNOUT. Record it in hardware/bench-notes.md. ***");
-  }
+  printBootReport();
 }
 
 void printStatus() {
@@ -76,6 +82,7 @@ void printHelp() {
       "  sweep [n]  slow sweep min -> max -> min, n times (default 1)\n"
       "  stress [n] fast min <-> max direction changes, n cycles (default 20)\n"
       "  show       print current values and the servo_config.h lines to copy\n"
+      "  boot       print the last reset reason again\n"
       "  help       this list");
 }
 
@@ -191,6 +198,7 @@ void handle(String cmd) {
   else if (verb == "stress" && arg.isEmpty()) stress(20);
   else if (verb == "stress" && parseNumber(arg, n) && n >= 1) stress(n);
   else if (verb == "show") show();
+  else if (verb == "boot") printBootReport();
   else if (verb == "help" || verb == "?") printHelp();
   else Serial.println("not understood; nothing moved. Type help");
 }
