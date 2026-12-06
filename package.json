@@ -1,0 +1,9 @@
+{
+  "name": "esp32-wifi-servo",
+  "private": true,
+  "description": "ESP32-S3 Wi-Fi SG92R servo web control page and local mock /ws server",
+  "scripts": {
+    "dev:web": "node tools/mock-server.mjs",
+    "test:web": "node --test tests/web/*.test.mjs"
+  }
+}
