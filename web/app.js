@@ -78,13 +78,18 @@
     if (!rect || rect.width <= 0 || rect.height <= 0) {
       return { pan: DEFAULT_ANGLE, tilt: DEFAULT_ANGLE };
     }
-    var padX = (PAD_INSET / PAD_VIEW_W) * rect.width;
-    var padY = (PAD_INSET / PAD_VIEW_H) * rect.height;
-    var usableW = Math.max(1, rect.width - padX * 2);
-    var usableH = Math.max(1, rect.height - padY * 2);
+    // Match SVG preserveAspectRatio="xMidYMid meet" for the 240x180 viewBox.
+    var scale = Math.min(rect.width / PAD_VIEW_W, rect.height / PAD_VIEW_H);
+    var drawnW = PAD_VIEW_W * scale;
+    var drawnH = PAD_VIEW_H * scale;
+    var originX = rect.left + (rect.width - drawnW) / 2;
+    var originY = rect.top + (rect.height - drawnH) / 2;
 
-    var nx = clamp01((clientX - rect.left - padX) / usableW);
-    var ny = clamp01((clientY - rect.top - padY) / usableH);
+    var svgX = (clientX - originX) / scale;
+    var svgY = (clientY - originY) / scale;
+
+    var nx = clamp01((svgX - PAD_INSET) / (PAD_VIEW_W - PAD_INSET * 2));
+    var ny = clamp01((svgY - PAD_INSET) / (PAD_VIEW_H - PAD_INSET * 2));
 
     return {
       pan: normalizeAngle(nx * MAX_ANGLE),

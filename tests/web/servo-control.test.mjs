@@ -46,6 +46,15 @@ describe("web/app.js angle & /ws v2 protocol helpers", () => {
     // Clamps outside inset bounds
     assert.deepEqual(app.padPointToAngles(0, 0, rect), { pan: 0, tilt: 180 });
     assert.deepEqual(app.padPointToAngles(240, 180, rect), { pan: 180, tilt: 0 });
+
+    // Letterboxed container (e.g. desktop max-height cap 372x230 vs 4:3 viewBox)
+    const letterboxed = { left: 0, top: 0, width: 372, height: 230 };
+    const scale = 230 / 180;
+    const originX = (372 - 240 * scale) / 2;
+    const rightTargetX = originX + 216 * scale;
+    const leftTargetX = originX + 24 * scale;
+    assert.deepEqual(app.padPointToAngles(rightTargetX, 115, letterboxed), { pan: 180, tilt: 90 });
+    assert.deepEqual(app.padPointToAngles(leftTargetX, 115, letterboxed), { pan: 0, tilt: 90 });
   });
 
   it("derives same-host /ws URL for http and https", () => {
