@@ -1,13 +1,15 @@
 # Bench wiring
 
-The SG92R runs from **Michael's USB battery pack**, a separate 5 V supply. The 5 V and GND come off the pack through a USB-A breakout or a cut USB cable. The ESP32-C3 runs from the computer's USB. The pack and the board share ground only. Never power the servo from the ESP32's 3V3 pin, and never connect the pack's +5 V to the board's 5V pin. Nothing needs to be bought.
+Both SG92R servos (pan, and tilt for the eye mechanism) run from **Michael's USB battery pack**, a separate 5 V supply. The 5 V and GND come off the pack through a USB-A breakout or a cut USB cable. The ESP32-C3 runs from the computer's USB. The pack and the board share ground only. Never power either servo from the ESP32's 3V3 pin, and never connect the pack's +5 V to the board's 5V pin. Nothing needs to be bought.
 
 ```mermaid
 flowchart LR
     usb["Computer USB"] -->|USB power + serial| esp["ESP32-C3 dev board"]
-    esp -->|"GPIO 10 → signal (orange)"| servo["SG92R servo"]
+    esp -->|"GPIO 10 → signal (orange)"| servo["SG92R pan servo"]
+    esp -->|"GPIO 3 → signal (orange)"| tilt["SG92R tilt servo"]
     psu["USB battery pack<br/>(via USB-A breakout or cut cable)"] -->|"+5 V → power (red)"| servo
     psu -->|"GND → ground (brown)"| servo
+    psu -->|"+5 V and GND"| tilt
     esp ---|"GND ↔ pack GND (common ground)"| psu
 ```
 
@@ -15,9 +17,10 @@ flowchart LR
 
 | From | To | Wire | Notes |
 | --- | --- | --- | --- |
-| ESP32-C3 pin labeled **10** (or **GPIO10** / **IO10**) | Servo signal (orange) | Jumper | PWM out, 3.3 V logic, 50 Hz. Go by the silkscreen label, not position; the pin sits in a different place on each C3 board (SuperMini, XIAO, DevKitM-1). |
-| Pack **+5 V** (breakout `VBUS`/`5V`, or the cut cable's +5 V wire) | Servo power (red) | Breadboard + rail | Servo only. Nothing else on this rail. |
-| Pack **GND** (breakout `GND`, or the cut cable's ground wire) | Servo ground (brown) | Breadboard − rail | |
+| ESP32-C3 pin labeled **10** (or **GPIO10** / **IO10**) | Pan servo signal (orange) | Jumper | PWM out, 3.3 V logic, 50 Hz. Go by the silkscreen label, not position; the pin sits in a different place on each C3 board (SuperMini, XIAO, DevKitM-1). |
+| ESP32-C3 pin labeled **3** (or **GPIO3** / **IO3**; **D1** on a Seeed XIAO) | Tilt servo signal (orange) | Jumper | Second servo (#19). Same rules as GPIO 10: go by the silkscreen. |
+| Pack **+5 V** (breakout `VBUS`/`5V`, or the cut cable's +5 V wire) | Both servos' power (red) | Breadboard + rail | Servos only. Nothing else on this rail. |
+| Pack **GND** (breakout `GND`, or the cut cable's ground wire) | Both servos' ground (brown) | Breadboard − rail | |
 | ESP32-C3 pin labeled **GND** / **G** | Pack GND (breadboard − rail) | Jumper | Common ground. Without it the signal has no reference and the servo jitters. |
 | Computer | ESP32-C3 USB port | USB cable | Powers the board and carries the serial monitor. Which firmware env to flash depends on the board: see [bench-steps.md](bench-steps.md) step 0. |
 
@@ -54,9 +57,12 @@ If it happens: press the pack's button to wake it and check the rail is back at 
 
 - Wire with both the USB cable and the battery pack disconnected.
 - Leave the servo unloaded for M1. A horn is fine; nothing attached to it, nothing in its path.
-- Pack output: 5 V USB, at least 1 A (most packs give 2 A or more). An SG92R can draw several hundred mA when it starts moving or stalls.
-- If the servo rail sags (see [bench-steps.md](bench-steps.md) step 4), add an electrolytic capacitor (100 µF or larger, 10 V or higher) across the servo + and − rails right at the servo, observing polarity.
+- Pack output: 5 V USB, at least 1 A (most packs give 2 A or more). An SG92R can draw several hundred mA when it starts moving or stalls, so with two servos use the pack's highest-rated port (2 A or more if it has one).
+- If the servo rail sags below 4.6 V under load (see [bench-steps.md](bench-steps.md) steps 4 and 5), add an electrolytic capacitor (470–1000 µF, 10 V or higher) across the servo + and − rails near the servos, observing polarity. It isn't in the inventory, so buy one only if the check fails.
 
 ## Pin choice
+
+GPIO 3 (tilt) follows the same rules: it isn't strapping, USB, UART0 or flash, and it's broken out on the SuperMini, the XIAO (as D1) and the DevKitM-1. The C3 has six LEDC channels, so the two servos use channels 0 and 2 at the same 50 Hz.
+
 
 GPIO 10 is a plain I/O on the ESP32-C3. It isn't a strapping pin (2, 8, 9), it isn't USB (18, 19), it isn't UART0 (20, 21), and it isn't flash (12 to 17). It is broken out on the common C3 boards (SuperMini, Seeed XIAO as D10, DevKitM-1) and is free for LEDC PWM. GPIO 18 from the earlier ESP32-S3 plan can't be used, because on the C3 it is the USB D− line. Avoid GPIO 8 too: it drives the onboard LED on SuperMini boards and is a strapping pin.
