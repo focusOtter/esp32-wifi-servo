@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>ESP32 Servo Control</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230E6BA8'/%3E%3Ccircle cx='16' cy='18' r='5' fill='%23F7F8F9'/%3E%3Crect x='14' y='5' width='4' height='13' rx='2' fill='%23F7F8F9'/%3E%3C/svg%3E">
+  <title>ESP32 Eye Servo Control</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230E6BA8'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23F7F8F9'/%3E%3Ccircle cx='16' cy='16' r='4.5' fill='%23181C20'/%3E%3Ccircle cx='18' cy='14' r='1.5' fill='%23F7F8F9'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <main class="panel" id="app" data-connection="connecting">
     <header class="header">
       <div class="title-group">
-        <h1>ESP32 Servo</h1>
-        <p class="subtitle">SG92R over local Wi-Fi</p>
+        <h1>ESP32 Eye Servo</h1>
+        <p class="subtitle">Pan &amp; tilt over local Wi-Fi</p>
       </div>
       <div class="status-pill" id="status-pill" role="status" aria-live="polite">
         <span class="status-dot" aria-hidden="true"></span>
@@ -23,92 +23,122 @@
     <section class="disconnect-banner" id="disconnect-banner" role="alert" hidden>
       <div class="disconnect-copy">
         <strong>Socket disconnected</strong>
-        <span id="disconnect-detail">Commands will not move the servo until /ws reconnects.</span>
+        <span id="disconnect-detail">Commands will not move the servos until /ws reconnects.</span>
       </div>
       <button type="button" class="btn-reconnect" id="reconnect-btn">Reconnect</button>
     </section>
 
-    <section class="gauge-section" aria-label="Requested servo angle">
-      <svg class="dial" viewBox="0 0 260 154" role="img" aria-labelledby="dial-title">
-        <title id="dial-title">Servo horn target angle gauge</title>
-        <!-- Outer track arc (0° left to 180° right, center 130,132, radius 96) -->
-        <path class="dial-track" d="M 34 132 A 96 96 0 0 1 226 132" />
-        <!-- Active sweep arc from 0° to requested angle -->
-        <path class="dial-fill" id="dial-fill" d="M 34 132 A 96 96 0 0 1 130 36" />
+    <section class="pad-section" aria-label="2D pan and tilt aim pad">
+      <div
+        class="aim-pad"
+        id="aim-pad"
+        role="application"
+        tabindex="0"
+        aria-label="Pan and tilt touch pad. Drag to aim both servos, or use arrow keys."
+      >
+        <svg class="pad-svg" viewBox="0 0 240 180" aria-hidden="true">
+          <!-- Subtle grid -->
+          <g class="pad-grid">
+            <line x1="60" y1="12" x2="60" y2="168" />
+            <line x1="120" y1="12" x2="120" y2="168" class="axis-center" />
+            <line x1="180" y1="12" x2="180" y2="168" />
+            <line x1="12" y1="51" x2="228" y2="51" />
+            <line x1="12" y1="90" x2="228" y2="90" class="axis-center" />
+            <line x1="12" y1="129" x2="228" y2="129" />
+          </g>
 
-        <!-- Major ticks: 0, 45, 90, 135, 180 -->
-        <g class="dial-ticks" aria-hidden="true">
-          <line x1="26" y1="132" x2="38" y2="132" />
-          <line x1="56.5" y1="58.5" x2="65" y2="67" />
-          <line x1="130" y1="28" x2="130" y2="40" />
-          <line x1="203.5" y1="58.5" x2="195" y2="67" />
-          <line x1="234" y1="132" x2="222" y2="132" />
-        </g>
+          <!-- Axis edge labels -->
+          <g class="pad-labels">
+            <text x="120" y="23" text-anchor="middle">Up 180°</text>
+            <text x="120" y="164" text-anchor="middle">Down 0°</text>
+            <text x="16" y="86" text-anchor="start">L 0°</text>
+            <text x="224" y="86" text-anchor="end">R 180°</text>
+          </g>
 
-        <!-- Tick labels -->
-        <g class="dial-labels" aria-hidden="true">
-          <text x="16" y="148" text-anchor="start">0°</text>
-          <text x="48" y="48" text-anchor="middle">45°</text>
-          <text x="130" y="18" text-anchor="middle">90°</text>
-          <text x="212" y="48" text-anchor="middle">135°</text>
-          <text x="244" y="148" text-anchor="end">180°</text>
-        </g>
+          <!-- Guide lines from center to requested target -->
+          <line class="reticle-ray" id="reticle-ray" x1="120" y1="90" x2="120" y2="90" />
 
-        <!-- Servo horn pointer: 0° points left (-90deg from up), 90° points up (0deg), 180° points right (+90deg) -->
-        <g class="horn-group" id="horn-group" transform="rotate(0 130 132)">
-          <path class="horn-arm" d="M 124 132 L 126.5 46 A 3.5 3.5 0 0 1 133.5 46 L 136 132 Z" />
-          <circle class="horn-hole" cx="130" cy="60" r="2.2" />
-          <circle class="horn-hole" cx="130" cy="74" r="2.2" />
-          <circle class="horn-hole" cx="130" cy="88" r="2.2" />
-        </g>
-
-        <!-- Hub -->
-        <circle class="dial-hub-outer" cx="130" cy="132" r="14" />
-        <circle class="dial-hub-inner" cx="130" cy="132" r="6" />
-      </svg>
-
-      <div class="readout">
-        <div class="angle-value" id="angle-readout" aria-live="polite">90°</div>
-        <div class="angle-label">Requested angle</div>
-        <div class="position-note">Measured position: unavailable (open-loop)</div>
+          <!-- Eye / target puck -->
+          <g class="reticle" id="reticle" transform="translate(120 90)">
+            <circle class="reticle-sclera" cx="0" cy="0" r="18" />
+            <circle class="reticle-iris" cx="0" cy="0" r="10.5" />
+            <circle class="reticle-pupil" cx="0" cy="0" r="4.5" />
+            <circle class="reticle-glint" cx="3.2" cy="-3.2" r="1.8" />
+          </g>
+        </svg>
       </div>
+
+      <div class="readout-row" aria-live="polite">
+        <div class="axis-readout">
+          <span class="axis-name">Requested pan</span>
+          <span class="axis-value" id="pan-readout">90°</span>
+        </div>
+        <div class="readout-divider" aria-hidden="true"></div>
+        <div class="axis-readout">
+          <span class="axis-name">Requested tilt</span>
+          <span class="axis-value" id="tilt-readout">90°</span>
+        </div>
+      </div>
+      <div class="position-note">Measured positions: unavailable (open-loop)</div>
     </section>
 
-    <section class="slider-section" aria-label="Angle slider">
-      <div class="slider-row">
-        <button type="button" class="nudge-btn" id="step-down" aria-label="Decrease angle by 1 degree">−1°</button>
-        <input
-          type="range"
-          id="angle-slider"
-          class="angle-slider"
-          min="0"
-          max="180"
-          step="1"
-          value="90"
-          aria-label="Requested servo angle in degrees"
-        >
-        <button type="button" class="nudge-btn" id="step-up" aria-label="Increase angle by 1 degree">+1°</button>
-      </div>
-      <div class="slider-bounds" aria-hidden="true">
-        <span>0°</span>
-        <span>90°</span>
-        <span>180°</span>
-      </div>
-    </section>
-
-    <section class="presets-section" aria-label="Angle presets">
+    <section class="presets-section" aria-label="Gaze presets">
       <div class="preset-grid" id="preset-grid">
-        <button type="button" class="preset-btn" data-angle="0">0°</button>
-        <button type="button" class="preset-btn" data-angle="45">45°</button>
-        <button type="button" class="preset-btn is-active" data-angle="90" aria-pressed="true">90°</button>
-        <button type="button" class="preset-btn" data-angle="135">135°</button>
-        <button type="button" class="preset-btn" data-angle="180">180°</button>
+        <button type="button" class="preset-btn" data-pan="0" data-tilt="90">Left</button>
+        <button type="button" class="preset-btn" data-pan="90" data-tilt="180">Up</button>
+        <button type="button" class="preset-btn is-active" data-pan="90" data-tilt="90" aria-pressed="true">Center</button>
+        <button type="button" class="preset-btn" data-pan="90" data-tilt="0">Down</button>
+        <button type="button" class="preset-btn" data-pan="180" data-tilt="90">Right</button>
+      </div>
+    </section>
+
+    <section class="sliders-section" aria-label="Individual axis sliders">
+      <div class="axis-control">
+        <div class="axis-header">
+          <label for="pan-slider">Pan</label>
+          <span class="axis-range-hint">Left 0° — Right 180°</span>
+        </div>
+        <div class="slider-row">
+          <button type="button" class="nudge-btn" id="pan-down" aria-label="Decrease pan by 1 degree">−1°</button>
+          <input
+            type="range"
+            id="pan-slider"
+            class="angle-slider"
+            min="0"
+            max="180"
+            step="1"
+            value="90"
+            aria-label="Requested pan angle in degrees"
+          >
+          <button type="button" class="nudge-btn" id="pan-up" aria-label="Increase pan by 1 degree">+1°</button>
+        </div>
+      </div>
+
+      <div class="axis-control">
+        <div class="axis-header">
+          <label for="tilt-slider">Tilt</label>
+          <span class="axis-range-hint">Down 0° — Up 180°</span>
+        </div>
+        <div class="slider-row">
+          <button type="button" class="nudge-btn" id="tilt-down" aria-label="Decrease tilt by 1 degree">−1°</button>
+          <input
+            type="range"
+            id="tilt-slider"
+            class="angle-slider"
+            min="0"
+            max="180"
+            step="1"
+            value="90"
+            aria-label="Requested tilt angle in degrees"
+          >
+          <button type="button" class="nudge-btn" id="tilt-up" aria-label="Increase tilt by 1 degree">+1°</button>
+        </div>
       </div>
     </section>
 
     <footer class="telemetry" aria-live="polite">
       <span class="telemetry-endpoint" id="ws-endpoint">/ws</span>
-      <span class="telemetry-command" id="last-command">Ready — move slider or tap a preset</span>
+      <span class="telemetry-command" id="last-command">Ready — drag pad, slide, or tap a preset</span>
     </footer>
   </main>
 

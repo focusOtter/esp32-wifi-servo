@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_WEB_DIR = path.resolve(__dirname, "..", "web");
 const WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+const MAX_AXIS_COMMAND_BYTES = 128;
 const MAX_WS_PAYLOAD_BYTES = 4096;
 const MAX_WS_BUFFER_BYTES = MAX_WS_PAYLOAD_BYTES + 14;
 
@@ -32,7 +33,21 @@ const MIME_TYPES = {
   ".json": "application/json; charset=utf-8"
 };
 
-export function validateAngleMessage(rawText) {
+function parseAxisInt(value) {
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    return { ok: false, reason: "not_integer" };
+  }
+  if (value < 0 || value > 180) {
+    return { ok: false, reason: "out_of_range" };
+  }
+  return { ok: true, value };
+}
+
+// Mirrors firmware/lib/servo_core/src/axis_command.h (/ws contract v2).
+export function validateAxisMessage(rawText) {
+  if (Buffer.byteLength(rawText, "utf8") > MAX_AXIS_COMMAND_BYTES) {
+    return { valid: false, reason: "too_long" };
+  }
   let parsed;
   try {
     parsed = JSON.parse(rawText);
@@ -42,11 +57,35 @@ export function validateAngleMessage(rawText) {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     return { valid: false, reason: "not_object" };
   }
-  const { angle } = parsed;
-  if (typeof angle !== "number" || !Number.isInteger(angle) || angle < 0 || angle > 180) {
-    return { valid: false, reason: "invalid_angle" };
+
+  const hasAngle = Object.prototype.hasOwnProperty.call(parsed, "angle");
+  const hasPan = Object.prototype.hasOwnProperty.call(parsed, "pan");
+  const hasTilt = Object.prototype.hasOwnProperty.call(parsed, "tilt");
+
+  if (hasAngle && (hasPan || hasTilt)) {
+    return { valid: false, reason: "angle_with_pan_or_tilt" };
   }
-  return { valid: true, angle };
+  if (!hasAngle && !hasPan && !hasTilt) {
+    return { valid: false, reason: "missing_axis" };
+  }
+
+  let pan = null;
+  let tilt = null;
+
+  if (hasAngle || hasPan) {
+    const rawPan = hasAngle ? parsed.angle : parsed.pan;
+    const res = parseAxisInt(rawPan);
+    if (!res.ok) return { valid: false, reason: res.reason };
+    pan = res.value;
+  }
+
+  if (hasTilt) {
+    const res = parseAxisInt(parsed.tilt);
+    if (!res.ok) return { valid: false, reason: res.reason };
+    tilt = res.value;
+  }
+
+  return { valid: true, pan, tilt };
 }
 
 function encodeWsFrame(opcode, payload = Buffer.alloc(0)) {
@@ -140,7 +179,8 @@ export function startMockServer(options = {}) {
 
   const clients = new Set();
   const state = {
-    lastAngle: null,
+    lastPan: null,
+    lastTilt: null,
     acceptedCount: 0,
     ignoredCount: 0,
     history: []
@@ -238,14 +278,18 @@ export function startMockServer(options = {}) {
     const decode = createFrameDecoder((opcode, payload) => {
       if (opcode === 0x1) {
         const text = payload.toString("utf8");
-        const result = validateAngleMessage(text);
+        const result = validateAxisMessage(text);
         if (result.valid) {
-          state.lastAngle = result.angle;
+          if (result.pan !== null) state.lastPan = result.pan;
+          if (result.tilt !== null) state.lastTilt = result.tilt;
           state.acceptedCount += 1;
-          state.history.push({ angle: result.angle, at: Date.now() });
+          const entry = { at: Date.now() };
+          if (result.pan !== null) entry.pan = result.pan;
+          if (result.tilt !== null) entry.tilt = result.tilt;
+          state.history.push(entry);
           if (state.history.length > 50) state.history.shift();
           if (!silent) {
-            console.log(`[ws] accepted angle=${result.angle} (${text})`);
+            console.log(`[ws] accepted ${text}`);
           }
         } else {
           state.ignoredCount += 1;
@@ -298,7 +342,7 @@ export function startMockServer(options = {}) {
       const actualPort = typeof addr === "object" && addr ? addr.port : port;
       const baseUrl = `http://${host}:${actualPort}`;
       if (!silent) {
-        console.log(`Mock ESP32 server listening at ${baseUrl} (WebSocket: ws://${host}:${actualPort}/ws)`);
+        console.log(`Mock ESP32 /ws v2 server listening at ${baseUrl} (WebSocket: ws://${host}:${actualPort}/ws)`);
       }
       resolve({
         server,

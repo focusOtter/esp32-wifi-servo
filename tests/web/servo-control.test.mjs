@@ -5,14 +5,14 @@ import { describe, it, before, after } from "node:test";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-import { startMockServer, validateAngleMessage } from "../../tools/mock-server.mjs";
+import { startMockServer, validateAxisMessage } from "../../tools/mock-server.mjs";
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webDir = path.resolve(__dirname, "..", "..", "web");
 const app = require("../../web/app.js");
 
-describe("web/app.js angle & protocol helpers", () => {
+describe("web/app.js angle & /ws v2 protocol helpers", () => {
   it("normalizes and clamps angles to integers in 0..180", () => {
     assert.equal(app.normalizeAngle(0), 0);
     assert.equal(app.normalizeAngle(90), 90);
@@ -21,17 +21,40 @@ describe("web/app.js angle & protocol helpers", () => {
     assert.equal(app.normalizeAngle(45.6), 46);
     assert.equal(app.normalizeAngle(-12), 0);
     assert.equal(app.normalizeAngle(250), 180);
+    assert.equal(app.normalizeAngle(null), null);
+    assert.equal(app.normalizeAngle(true), null);
     assert.equal(app.normalizeAngle(NaN), null);
     assert.equal(app.normalizeAngle(Infinity), null);
     assert.equal(app.normalizeAngle("abc"), null);
   });
 
-  it("builds valid JSON angle frames matching docs/PLAN.md", () => {
-    assert.equal(app.buildAngleFrame(90), '{"angle":90}');
-    assert.equal(app.buildAngleFrame(0), '{"angle":0}');
-    assert.equal(app.buildAngleFrame(180), '{"angle":180}');
-    assert.equal(app.buildAngleFrame(200), '{"angle":180}');
-    assert.throws(() => app.buildAngleFrame("bad"), RangeError);
+  it("builds valid /ws v2 JSON frames for pan, tilt, and combined commands", () => {
+    assert.equal(app.buildAxisFrame({ pan: 120 }), '{"pan":120}');
+    assert.equal(app.buildAxisFrame({ tilt: 45 }), '{"tilt":45}');
+    assert.equal(app.buildAxisFrame({ pan: 90, tilt: 60 }), '{"pan":90,"tilt":60}');
+    assert.equal(app.buildAxisFrame({ pan: 200, tilt: -5 }), '{"pan":180,"tilt":0}');
+    assert.throws(() => app.buildAxisFrame({}), RangeError);
+    assert.throws(() => app.buildAxisFrame({ pan: "bad" }), RangeError);
+    assert.throws(() => app.buildAxisFrame({ tilt: null }), RangeError);
+  });
+
+  it("maps 2D pad coordinates to pan (left->right 0..180) and tilt (bottom->top 0..180)", () => {
+    const rect = { left: 0, top: 0, width: 240, height: 180 };
+    assert.deepEqual(app.padPointToAngles(120, 90, rect), { pan: 90, tilt: 90 });
+    assert.deepEqual(app.padPointToAngles(24, 156, rect), { pan: 0, tilt: 0 });
+    assert.deepEqual(app.padPointToAngles(216, 24, rect), { pan: 180, tilt: 180 });
+    // Clamps outside inset bounds
+    assert.deepEqual(app.padPointToAngles(0, 0, rect), { pan: 0, tilt: 180 });
+    assert.deepEqual(app.padPointToAngles(240, 180, rect), { pan: 180, tilt: 0 });
+
+    // Letterboxed container (e.g. desktop max-height cap 372x230 vs 4:3 viewBox)
+    const letterboxed = { left: 0, top: 0, width: 372, height: 230 };
+    const scale = 230 / 180;
+    const originX = (372 - 240 * scale) / 2;
+    const rightTargetX = originX + 216 * scale;
+    const leftTargetX = originX + 24 * scale;
+    assert.deepEqual(app.padPointToAngles(rightTargetX, 115, letterboxed), { pan: 180, tilt: 90 });
+    assert.deepEqual(app.padPointToAngles(leftTargetX, 115, letterboxed), { pan: 0, tilt: 90 });
   });
 
   it("derives same-host /ws URL for http and https", () => {
@@ -40,8 +63,8 @@ describe("web/app.js angle & protocol helpers", () => {
       "ws://192.168.4.1/ws"
     );
     assert.equal(
-      app.buildWebSocketUrl({ protocol: "https:", host: "servo.local:8443" }),
-      "wss://servo.local:8443/ws"
+      app.buildWebSocketUrl({ protocol: "https:", host: "esp32-servo.local:8443" }),
+      "wss://esp32-servo.local:8443/ws"
     );
   });
 
@@ -54,9 +77,8 @@ describe("web/app.js angle & protocol helpers", () => {
 });
 
 describe("web/app.js controller throttling & disconnect handling", () => {
-  it("throttles rapid slider drags and flushes the final angle", () => {
+  it("throttles rapid 2D drags, merges axes, flushes final target, and deduplicates", () => {
     const sentFrames = [];
-    const states = [];
     const timers = new Map();
     let nextTimerId = 1;
     let fakeNow = 1000;
@@ -81,8 +103,7 @@ describe("web/app.js controller throttling & disconnect handling", () => {
           }
         };
         return fakeSocket;
-      },
-      onStateChange: (s) => states.push(s.state)
+      }
     });
 
     controller.connect();
@@ -93,15 +114,15 @@ describe("web/app.js controller throttling & disconnect handling", () => {
     assert.equal(controller.getState(), "connected");
 
     // First input sends immediately
-    controller.requestAngle(10, { immediate: false });
-    assert.deepEqual(sentFrames, ['{"angle":10}']);
+    controller.requestAxes({ pan: 30, tilt: 120 }, { immediate: false });
+    assert.deepEqual(sentFrames, ['{"pan":30,"tilt":120}']);
 
-    // Rapid intermediate drags within 50ms coalesce to the latest angle
+    // Rapid intermediate drags within 50ms coalesce to the latest values
     fakeNow += 10;
-    controller.requestAngle(20, { immediate: false });
+    controller.requestAxes({ pan: 45, tilt: 110 }, { immediate: false });
     fakeNow += 10;
-    controller.requestAngle(35, { immediate: false });
-    assert.deepEqual(sentFrames, ['{"angle":10}']);
+    controller.requestAxes({ pan: 60, tilt: 100 }, { immediate: false });
+    assert.deepEqual(sentFrames, ['{"pan":30,"tilt":120}']);
 
     // Advance past throttle window and run scheduled timer
     fakeNow += 40;
@@ -111,14 +132,23 @@ describe("web/app.js controller throttling & disconnect handling", () => {
         entry.fn();
       }
     }
-    assert.deepEqual(sentFrames, ['{"angle":10}', '{"angle":35}']);
+    assert.deepEqual(sentFrames, ['{"pan":30,"tilt":120}', '{"pan":60,"tilt":100}']);
 
-    // Duplicate angle is deduplicated unless forced
-    controller.requestAngle(35, { immediate: true });
-    assert.deepEqual(sentFrames, ['{"angle":10}', '{"angle":35}']);
+    // Single-axis command sends only the changed axis
+    fakeNow += 60;
+    controller.requestAxes({ tilt: 140 }, { immediate: true });
+    assert.deepEqual(sentFrames, [
+      '{"pan":30,"tilt":120}',
+      '{"pan":60,"tilt":100}',
+      '{"tilt":140}'
+    ]);
 
-    controller.requestAngle(35, { immediate: true, force: true });
-    assert.deepEqual(sentFrames, ['{"angle":10}', '{"angle":35}', '{"angle":35}']);
+    // Duplicate command is deduplicated unless forced
+    controller.requestAxes({ pan: 60, tilt: 140 }, { immediate: true });
+    assert.equal(sentFrames.length, 3);
+
+    controller.requestAxes({ pan: 60, tilt: 140 }, { immediate: true, force: true });
+    assert.equal(sentFrames.at(-1), '{"pan":60,"tilt":140}');
 
     controller.dispose();
   });
@@ -149,10 +179,10 @@ describe("web/app.js controller throttling & disconnect handling", () => {
     fakeSocket.onclose();
 
     assert.equal(controller.getState(), "disconnected");
-    controller.requestAngle(135, { immediate: true });
+    controller.requestAxes({ pan: 135, tilt: 45 }, { immediate: true });
     assert.equal(statuses.at(-1).sent, false);
     assert.equal(statuses.at(-1).reason, "disconnected");
-    assert.equal(controller.getRequestedAngle(), 135);
+    assert.deepEqual(controller.getRequestedAngles(), { pan: 135, tilt: 45 });
 
     controller.dispose();
   });
@@ -174,7 +204,7 @@ describe("web/ offline flash assets", () => {
   });
 });
 
-describe("mock /ws server & HTTP contract integration", () => {
+describe("mock /ws v2 server & HTTP contract integration", () => {
   let mock;
 
   before(async () => {
@@ -190,8 +220,9 @@ describe("mock /ws server & HTTP contract integration", () => {
     assert.equal(htmlRes.status, 200);
     assert.match(htmlRes.headers.get("content-type"), /text\/html/);
     const html = await htmlRes.text();
-    assert.match(html, /Requested angle/);
-    assert.match(html, /Measured position: unavailable/);
+    assert.match(html, /Requested pan/);
+    assert.match(html, /Requested tilt/);
+    assert.match(html, /Measured positions: unavailable/);
 
     const cssRes = await fetch(`${mock.baseUrl}/styles.css`);
     assert.equal(cssRes.status, 200);
@@ -202,12 +233,24 @@ describe("mock /ws server & HTTP contract integration", () => {
     assert.match(jsRes.headers.get("content-type"), /javascript/);
   });
 
-  it("accepts valid angle commands and ignores malformed or out-of-range frames", async () => {
-    assert.deepEqual(validateAngleMessage('{"angle":90}'), { valid: true, angle: 90 });
-    assert.equal(validateAngleMessage('{"angle":-1}').valid, false);
-    assert.equal(validateAngleMessage('{"angle":181}').valid, false);
-    assert.equal(validateAngleMessage('{"angle":45.5}').valid, false);
-    assert.equal(validateAngleMessage("not-json").valid, false);
+  it("validates /ws v2 pan, tilt, legacy angle alias, and atomic rejections", async () => {
+    assert.deepEqual(validateAxisMessage('{"pan":120}'), { valid: true, pan: 120, tilt: null });
+    assert.deepEqual(validateAxisMessage('{"tilt":45}'), { valid: true, pan: null, tilt: 45 });
+    assert.deepEqual(validateAxisMessage('{"pan":90,"tilt":60}'), { valid: true, pan: 90, tilt: 60 });
+    assert.deepEqual(validateAxisMessage('{"angle":30}'), { valid: true, pan: 30, tilt: null });
+    assert.deepEqual(validateAxisMessage('{"pan":110,"extra":"ignored"}'), { valid: true, pan: 110, tilt: null });
+
+    // Rejection cases matching firmware/lib/servo_core/src/axis_command.h
+    assert.equal(validateAxisMessage('{"angle":90,"pan":90}').reason, "angle_with_pan_or_tilt");
+    assert.equal(validateAxisMessage('{"angle":90,"tilt":60}').reason, "angle_with_pan_or_tilt");
+    assert.equal(validateAxisMessage('{"pan":90,"tilt":181}').reason, "out_of_range");
+    assert.equal(validateAxisMessage('{"pan":null}').reason, "not_integer");
+    assert.equal(validateAxisMessage('{"tilt":true}').reason, "not_integer");
+    assert.equal(validateAxisMessage('{"pan":45.5}').reason, "not_integer");
+    assert.equal(validateAxisMessage("{}").reason, "missing_axis");
+    assert.equal(validateAxisMessage("[]").reason, "not_object");
+    assert.equal(validateAxisMessage("not-json").reason, "invalid_json");
+    assert.equal(validateAxisMessage(`{"pan":90,"pad":"${"a".repeat(120)}"}`).reason, "too_long");
 
     const ws = new WebSocket(mock.wsUrl);
     await new Promise((resolve, reject) => {
@@ -215,18 +258,19 @@ describe("mock /ws server & HTTP contract integration", () => {
       ws.addEventListener("error", reject, { once: true });
     });
 
-    ws.send('{"angle":45}');
-    ws.send('{"angle":999}');
-    ws.send('{"angle":12.5}');
-    ws.send("broken json");
-    ws.send('{"angle":135}');
+    ws.send('{"pan":45,"tilt":120}');
+    ws.send('{"pan":10,"tilt":999}'); // atomic reject: neither axis changes
+    ws.send('{"angle":90,"tilt":60}'); // angle conflict: rejected
+    ws.send('{"angle":150}'); // legacy alias -> pan=150, tilt stays 120
+    ws.send('{"tilt":30}'); // single-axis tilt -> pan stays 150, tilt=30
 
     await new Promise((resolve) => setTimeout(resolve, 60));
 
     const state = mock.getState();
-    assert.equal(state.lastAngle, 135);
-    assert.equal(state.acceptedCount, 2);
-    assert.equal(state.ignoredCount, 3);
+    assert.equal(state.lastPan, 150);
+    assert.equal(state.lastTilt, 30);
+    assert.equal(state.acceptedCount, 3);
+    assert.equal(state.ignoredCount, 2);
 
     ws.close();
   });
