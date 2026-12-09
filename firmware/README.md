@@ -52,8 +52,28 @@ After a reboot the network name and address stay the same; the phone rejoins on 
 3. Run `pio run -e app -t upload` and open the monitor. It prints `STA mode: connected to "...", address http://<ip>/`.
 4. Open that address, or http://esp32-servo.local/, from a phone on the same network. For an address that survives reboots, reserve the board's IP in the router's DHCP settings.
 
-If the network can't be joined within 20 seconds, the board falls back to the demo access point above and says so on the monitor.
+Station mode has no access control: anyone on that network can open the page and move the servo (see [Servo control over `/ws`](#servo-control-over-ws)). If the network can't be joined within 20 seconds, the board falls back to the demo access point above and says so on the monitor.
 
 `wifi_secrets.h` can also change the access point's name or password (`WIFI_AP_SSID`, `WIFI_AP_PASSWORD`, 8 to 63 characters).
 
 If the phone can't see or join the network, or keeps dropping it, the board's antenna may be too weak, which is common on small C3 SuperMini boards. Keep the phone within a few metres of the board and away from the battery pack and its leads.
+
+## Servo control over `/ws`
+
+The `app` env opens a WebSocket at `ws://<board address>/ws`. The contract is in [docs/PLAN.md](../docs/PLAN.md). Each text frame is a JSON object such as `{"angle":90}`, and `angle` must be an integer from 0 to 180.
+
+- At boot the servo goes to center (`SERVO_CENTER_US`). A valid angle maps linearly onto `SERVO_MIN_US`–`SERVO_MAX_US` in [`include/servo_config.h`](include/servo_config.h), and the 500–2400 µs guard still applies.
+- Rejected without moving: anything that is not strict JSON (unquoted keys, single quotes, comments, trailing text), a non-object, missing `angle`, a non-integer (`"90"`, `90.5`, `true`), an angle outside 0–180, frames over 128 bytes, and binary or fragmented frames. Each rejection prints a line on the serial monitor, such as `[ws] client 1: rejected (out_of_range), servo not moved`.
+- No authentication, by design for this demo. In the default AP mode only devices that know the Wi-Fi password can reach `/ws`. In station mode, **anyone on that network can move the servo**, so only use station mode on a network you trust.
+- The firmware sends no reply frames. When commands arrive faster than the loop runs (a dragged slider), only the latest is applied.
+- Parsing is covered by host tests in `test/test_angle_command`.
+
+Quick check without the page, from a laptop on the board's network (needs `websocat`):
+
+```sh
+echo '{"angle":0}'   | websocat -n1 ws://192.168.4.1/ws   # moves to min
+echo '{"angle":180}' | websocat -n1 ws://192.168.4.1/ws   # moves to max
+echo '{"angle":200}' | websocat -n1 ws://192.168.4.1/ws   # no movement; monitor shows out_of_range
+```
+
+Until the calibrated limits from [hardware/bench-notes.md](../hardware/bench-notes.md) are copied into `servo_config.h`, 0 and 180 map to the 1000–2000 µs placeholders.

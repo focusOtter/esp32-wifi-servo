@@ -1,5 +1,5 @@
-// Wi-Fi servo controller: joins or creates the demo network and serves the
-// control page from LittleFS.
+// Wi-Fi servo controller: joins or creates the demo network, serves the
+// control page from LittleFS and moves the servo on /ws angle commands.
 
 #include <Arduino.h>
 #include <ESPAsyncWebServer.h>
@@ -7,12 +7,54 @@
 #include <LittleFS.h>
 #include <WiFi.h>
 
+#include <atomic>
+
+#include "ServoPwm.h"
+#include "angle_command.h"
 #include "fallback_page.h"
+#include "servo_config.h"
 #include "wifi_config.h"
 
 namespace {
 
+constexpr servo::PulseLimits kGuard{SERVO_GUARD_MIN_US, SERVO_GUARD_MAX_US};
+constexpr servo::PulseLimits kCalibrated{SERVO_MIN_US, SERVO_MAX_US};
+constexpr int kNoAngle = -1;
+
 AsyncWebServer server(80);
+AsyncWebSocket ws("/ws");
+ServoPwm servoOut;
+// Written by the AsyncTCP task, applied by loop(): only the latest command
+// matters when a slider sends faster than the servo can follow.
+std::atomic<int> pendingAngle{kNoAngle};
+
+void onWsEvent(AsyncWebSocket *, AsyncWebSocketClient *client, AwsEventType type, void *arg,
+               uint8_t *data, size_t len) {
+  if (type == WS_EVT_CONNECT) {
+    Serial.printf("[ws] client %u connected\n", client->id());
+    return;
+  }
+  if (type == WS_EVT_DISCONNECT) {
+    Serial.printf("[ws] client %u disconnected\n", client->id());
+    return;
+  }
+  if (type != WS_EVT_DATA) return;
+  const auto *info = static_cast<AwsFrameInfo *>(arg);
+  // One complete, unfragmented text frame per command; anything else is ignored.
+  if (!info->final || info->index != 0 || info->len != len || info->opcode != WS_TEXT) {
+    Serial.printf("[ws] client %u: ignored non-text or fragmented frame\n", client->id());
+    return;
+  }
+  int angle = kNoAngle;
+  const servo::AngleParse result =
+      servo::parseAngleCommand(reinterpret_cast<const char *>(data), len, angle);
+  if (result != servo::AngleParse::Ok) {
+    Serial.printf("[ws] client %u: rejected (%s), servo not moved\n", client->id(),
+                  servo::angleParseName(result));
+    return;
+  }
+  pendingAngle.store(angle);
+}
 
 bool connectStation() {
 #ifdef WIFI_STA_SSID
@@ -72,6 +114,8 @@ void startServer() {
     Serial.printf("[http] %s; serving the fallback page. Run: pio run -e app -t uploadfs\n",
                   fsOk ? "no index.html in LittleFS" : "LittleFS not mounted");
   }
+  ws.onEvent(onWsEvent);
+  server.addHandler(&ws);
   server.onNotFound([](AsyncWebServerRequest *request) { request->send(404, "text/plain", "Not found"); });
   server.begin();
 }
@@ -82,8 +126,26 @@ void setup() {
   Serial.begin(115200);
   delay(1500);
   Serial.println("\nESP32-C3 Wi-Fi servo");
+  if (!servoOut.begin(SERVO_PIN, SERVO_PWM_HZ, SERVO_PWM_BITS, kGuard, SERVO_CENTER_US)) {
+    Serial.println("[servo] PWM setup failed");
+  } else {
+    Serial.printf("[servo] GPIO %d at center (%d us); 0-180 maps to %d-%d us\n", SERVO_PIN,
+                  SERVO_CENTER_US, SERVO_MIN_US, SERVO_MAX_US);
+  }
   startWifi();
   startServer();
 }
 
-void loop() { delay(1000); }
+void loop() {
+  const int angle = pendingAngle.exchange(kNoAngle);
+  if (angle != kNoAngle) {
+    servoOut.writeAngle(angle, kCalibrated);
+    Serial.printf("[servo] angle %d -> %u us\n", angle, servoOut.pulseUs());
+  }
+  static uint32_t lastCleanup = 0;
+  if (millis() - lastCleanup > 1000) {
+    ws.cleanupClients();
+    lastCleanup = millis();
+  }
+  delay(5);
+}
