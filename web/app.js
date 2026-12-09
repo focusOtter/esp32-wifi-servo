@@ -7,8 +7,14 @@
   var SEND_INTERVAL_MS = 50;
   var INITIAL_RETRY_MS = 1000;
   var MAX_RETRY_MS = 8000;
+  var PAD_VIEW_W = 240;
+  var PAD_VIEW_H = 180;
+  var PAD_INSET = 24;
 
   function normalizeAngle(value) {
+    if (value === null || value === undefined || typeof value === "boolean") {
+      return null;
+    }
     var num = typeof value === "number" ? value : Number(value);
     if (!Number.isFinite(num)) {
       return null;
@@ -19,12 +25,35 @@
     return rounded;
   }
 
-  function buildAngleFrame(value) {
-    var angle = normalizeAngle(value);
-    if (angle === null) {
-      throw new RangeError("Angle must be a finite number");
+  function buildAxisFrame(axes) {
+    if (!axes || typeof axes !== "object") {
+      throw new RangeError("Axis command must be an object");
     }
-    return JSON.stringify({ angle: angle });
+    var payload = {};
+    var hasAxis = false;
+
+    if (axes.pan !== undefined) {
+      var pan = normalizeAngle(axes.pan);
+      if (pan === null) {
+        throw new RangeError("Pan angle must be a finite number");
+      }
+      payload.pan = pan;
+      hasAxis = true;
+    }
+
+    if (axes.tilt !== undefined) {
+      var tilt = normalizeAngle(axes.tilt);
+      if (tilt === null) {
+        throw new RangeError("Tilt angle must be a finite number");
+      }
+      payload.tilt = tilt;
+      hasAxis = true;
+    }
+
+    if (!hasAxis) {
+      throw new RangeError("Axis command requires pan and/or tilt");
+    }
+    return JSON.stringify(payload);
   }
 
   function buildWebSocketUrl(loc) {
@@ -33,26 +62,44 @@
     return protocol + "//" + host + "/ws";
   }
 
-  function describeArcPath(angle) {
-    var clamped = normalizeAngle(angle);
-    if (clamped === null) clamped = DEFAULT_ANGLE;
-    var cx = 130;
-    var cy = 132;
-    var r = 96;
-    var startX = cx - r;
-    var startY = cy;
-    if (clamped <= 0) {
-      return "M " + startX + " " + startY + " A " + r + " " + r + " 0 0 1 " + startX + " " + startY;
-    }
-    var rad = (Math.PI * (180 - clamped)) / 180;
-    var endX = (cx + r * Math.cos(rad)).toFixed(2);
-    var endY = (cy - r * Math.sin(rad)).toFixed(2);
-    return "M " + startX + " " + startY + " A " + r + " " + r + " 0 0 1 " + endX + " " + endY;
-  }
-
   function nextRetryDelay(currentMs) {
     if (!currentMs || currentMs < INITIAL_RETRY_MS) return INITIAL_RETRY_MS;
     return Math.min(currentMs * 2, MAX_RETRY_MS);
+  }
+
+  function clamp01(v) {
+    if (v < 0) return 0;
+    if (v > 1) return 1;
+    return v;
+  }
+
+  // Maps a client point inside the pad rect to pan (0..180, left..right) and tilt (0..180, bottom..top).
+  function padPointToAngles(clientX, clientY, rect) {
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      return { pan: DEFAULT_ANGLE, tilt: DEFAULT_ANGLE };
+    }
+    var padX = (PAD_INSET / PAD_VIEW_W) * rect.width;
+    var padY = (PAD_INSET / PAD_VIEW_H) * rect.height;
+    var usableW = Math.max(1, rect.width - padX * 2);
+    var usableH = Math.max(1, rect.height - padY * 2);
+
+    var nx = clamp01((clientX - rect.left - padX) / usableW);
+    var ny = clamp01((clientY - rect.top - padY) / usableH);
+
+    return {
+      pan: normalizeAngle(nx * MAX_ANGLE),
+      tilt: normalizeAngle((1 - ny) * MAX_ANGLE)
+    };
+  }
+
+  function anglesToPadSvg(pan, tilt) {
+    var p = normalizeAngle(pan);
+    var t = normalizeAngle(tilt);
+    if (p === null) p = DEFAULT_ANGLE;
+    if (t === null) t = DEFAULT_ANGLE;
+    var x = PAD_INSET + (p / MAX_ANGLE) * (PAD_VIEW_W - PAD_INSET * 2);
+    var y = PAD_INSET + (1 - t / MAX_ANGLE) * (PAD_VIEW_H - PAD_INSET * 2);
+    return { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) };
   }
 
   function createServoController(options) {
@@ -72,10 +119,12 @@
     var countdownTimer = null;
     var reconnectAt = 0;
 
-    var requestedAngle = DEFAULT_ANGLE;
-    var lastSentAngle = null;
+    var requestedPan = DEFAULT_ANGLE;
+    var requestedTilt = DEFAULT_ANGLE;
+    var lastSentPan = null;
+    var lastSentTilt = null;
     var lastSendTime = 0;
-    var pendingAngle = null;
+    var pendingAxes = null;
     var throttleTimer = null;
     var disposed = false;
 
@@ -100,7 +149,7 @@
         clearTimer(throttleTimer);
         throttleTimer = null;
       }
-      pendingAngle = null;
+      pendingAxes = null;
     }
 
     function emitState(detail) {
@@ -137,27 +186,42 @@
       }
     }
 
-    function sendNow(angle, force) {
+    function sendNow(axes, force) {
+      var payload = {};
+      if (axes.pan !== undefined && (force || lastSentPan !== axes.pan)) {
+        payload.pan = axes.pan;
+      }
+      if (axes.tilt !== undefined && (force || lastSentTilt !== axes.tilt)) {
+        payload.tilt = axes.tilt;
+      }
+
+      if (payload.pan === undefined && payload.tilt === undefined) {
+        return false;
+      }
+
       if (!isOpen()) {
         onCommandStatus({
           sent: false,
-          angle: angle,
+          pan: axes.pan !== undefined ? axes.pan : requestedPan,
+          tilt: axes.tilt !== undefined ? axes.tilt : requestedTilt,
+          axes: axes,
           frame: null,
           reason: "disconnected"
         });
         return false;
       }
-      if (!force && lastSentAngle === angle) {
-        return false;
-      }
-      var frame = buildAngleFrame(angle);
+
+      var frame = buildAxisFrame(payload);
       try {
         socket.send(frame);
-        lastSentAngle = angle;
+        if (payload.pan !== undefined) lastSentPan = payload.pan;
+        if (payload.tilt !== undefined) lastSentTilt = payload.tilt;
         lastSendTime = now();
         onCommandStatus({
           sent: true,
-          angle: angle,
+          pan: requestedPan,
+          tilt: requestedTilt,
+          axes: payload,
           frame: frame,
           reason: "sent"
         });
@@ -165,7 +229,9 @@
       } catch (_err) {
         onCommandStatus({
           sent: false,
-          angle: angle,
+          pan: requestedPan,
+          tilt: requestedTilt,
+          axes: payload,
           frame: null,
           reason: "error"
         });
@@ -173,10 +239,29 @@
       }
     }
 
-    function requestAngle(rawAngle, opts) {
-      var angle = normalizeAngle(rawAngle);
-      if (angle === null) return null;
-      requestedAngle = angle;
+    function requestAxes(rawAxes, opts) {
+      if (!rawAxes || typeof rawAxes !== "object") return null;
+      var normalized = {};
+      var hasAxis = false;
+
+      if (rawAxes.pan !== undefined) {
+        var pan = normalizeAngle(rawAxes.pan);
+        if (pan === null) return null;
+        normalized.pan = pan;
+        requestedPan = pan;
+        hasAxis = true;
+      }
+
+      if (rawAxes.tilt !== undefined) {
+        var tilt = normalizeAngle(rawAxes.tilt);
+        if (tilt === null) return null;
+        normalized.tilt = tilt;
+        requestedTilt = tilt;
+        hasAxis = true;
+      }
+
+      if (!hasAxis) return null;
+
       var immediate = Boolean(opts && opts.immediate);
       var force = Boolean(opts && opts.force);
 
@@ -184,37 +269,40 @@
         clearThrottleTimer();
         onCommandStatus({
           sent: false,
-          angle: angle,
+          pan: requestedPan,
+          tilt: requestedTilt,
+          axes: normalized,
           frame: null,
           reason: "disconnected"
         });
-        return angle;
+        return normalized;
       }
 
       if (immediate) {
+        var toSend = pendingAxes ? Object.assign({}, pendingAxes, normalized) : normalized;
         clearThrottleTimer();
-        sendNow(angle, force);
-        return angle;
+        sendNow(toSend, force);
+        return normalized;
       }
 
       var elapsed = now() - lastSendTime;
       if (elapsed >= sendIntervalMs) {
         clearThrottleTimer();
-        sendNow(angle, force);
+        sendNow(normalized, force);
       } else {
-        pendingAngle = angle;
+        pendingAxes = pendingAxes ? Object.assign({}, pendingAxes, normalized) : normalized;
         if (throttleTimer === null) {
           throttleTimer = setTimer(function () {
             throttleTimer = null;
-            if (pendingAngle !== null) {
-              var next = pendingAngle;
-              pendingAngle = null;
+            if (pendingAxes !== null) {
+              var next = pendingAxes;
+              pendingAxes = null;
               sendNow(next, false);
             }
           }, sendIntervalMs - elapsed);
         }
       }
-      return angle;
+      return normalized;
     }
 
     function connect() {
@@ -254,7 +342,8 @@
         if (socket !== ws || disposed) return;
         clearReconnectTimers();
         retryDelayMs = INITIAL_RETRY_MS;
-        lastSentAngle = null;
+        lastSentPan = null;
+        lastSentTilt = null;
         state = "connected";
         emitState();
       };
@@ -272,7 +361,7 @@
       };
 
       ws.onmessage = function () {
-        // Firmware contract is Browser -> ESP32 angle commands; ignore unsolicited frames.
+        // Firmware contract is Browser -> ESP32 pan/tilt commands; ignore unsolicited frames.
       };
     }
 
@@ -302,10 +391,12 @@
     return {
       connect: connect,
       reconnectNow: reconnectNow,
-      requestAngle: requestAngle,
+      requestAxes: requestAxes,
       dispose: dispose,
       getState: function () { return state; },
-      getRequestedAngle: function () { return requestedAngle; }
+      getRequestedAngles: function () {
+        return { pan: requestedPan, tilt: requestedTilt };
+      }
     };
   }
 
@@ -317,12 +408,17 @@
     var disconnectBanner = document.getElementById("disconnect-banner");
     var disconnectDetail = document.getElementById("disconnect-detail");
     var reconnectBtn = document.getElementById("reconnect-btn");
-    var angleReadout = document.getElementById("angle-readout");
-    var slider = document.getElementById("angle-slider");
-    var stepDown = document.getElementById("step-down");
-    var stepUp = document.getElementById("step-up");
-    var hornGroup = document.getElementById("horn-group");
-    var dialFill = document.getElementById("dial-fill");
+    var aimPad = document.getElementById("aim-pad");
+    var reticle = document.getElementById("reticle");
+    var reticleRay = document.getElementById("reticle-ray");
+    var panReadout = document.getElementById("pan-readout");
+    var tiltReadout = document.getElementById("tilt-readout");
+    var panSlider = document.getElementById("pan-slider");
+    var tiltSlider = document.getElementById("tilt-slider");
+    var panDown = document.getElementById("pan-down");
+    var panUp = document.getElementById("pan-up");
+    var tiltDown = document.getElementById("tilt-down");
+    var tiltUp = document.getElementById("tilt-up");
     var presetButtons = Array.prototype.slice.call(document.querySelectorAll(".preset-btn"));
     var wsEndpoint = document.getElementById("ws-endpoint");
     var lastCommand = document.getElementById("last-command");
@@ -331,17 +427,28 @@
     wsEndpoint.textContent = "/ws";
     wsEndpoint.title = wsUrl;
 
-    function renderAngle(angle) {
-      var clamped = normalizeAngle(angle);
-      if (clamped === null) return;
-      angleReadout.textContent = clamped + "°";
-      slider.value = String(clamped);
-      slider.style.setProperty("--slider-pct", ((clamped / MAX_ANGLE) * 100).toFixed(2) + "%");
-      hornGroup.setAttribute("transform", "rotate(" + (clamped - 90) + " 130 132)");
-      dialFill.setAttribute("d", describeArcPath(clamped));
+    function renderAngles(pan, tilt) {
+      var p = normalizeAngle(pan);
+      var t = normalizeAngle(tilt);
+      if (p === null || t === null) return;
+
+      panReadout.textContent = p + "°";
+      tiltReadout.textContent = t + "°";
+
+      panSlider.value = String(p);
+      panSlider.style.setProperty("--slider-pct", ((p / MAX_ANGLE) * 100).toFixed(2) + "%");
+      tiltSlider.value = String(t);
+      tiltSlider.style.setProperty("--slider-pct", ((t / MAX_ANGLE) * 100).toFixed(2) + "%");
+
+      var pos = anglesToPadSvg(p, t);
+      reticle.setAttribute("transform", "translate(" + pos.x + " " + pos.y + ")");
+      reticleRay.setAttribute("x2", String(pos.x));
+      reticleRay.setAttribute("y2", String(pos.y));
 
       presetButtons.forEach(function (btn) {
-        var isMatch = Number(btn.getAttribute("data-angle")) === clamped;
+        var matchPan = Number(btn.getAttribute("data-pan")) === p;
+        var matchTilt = Number(btn.getAttribute("data-tilt")) === t;
+        var isMatch = matchPan && matchTilt;
         btn.classList.toggle("is-active", isMatch);
         btn.setAttribute("aria-pressed", isMatch ? "true" : "false");
       });
@@ -360,8 +467,8 @@
         } else {
           statusText.textContent = "Disconnected";
           disconnectDetail.textContent = info.retrySeconds > 0
-            ? "Retrying /ws in " + info.retrySeconds + "s. Commands will not move the servo."
-            : "Commands will not move the servo until /ws reconnects.";
+            ? "Retrying /ws in " + info.retrySeconds + "s. Commands will not move the servos."
+            : "Commands will not move the servos until /ws reconnects.";
           disconnectBanner.hidden = false;
         }
       },
@@ -369,46 +476,141 @@
         if (status.sent) {
           lastCommand.textContent = "Sent " + status.frame;
         } else if (status.reason === "disconnected") {
-          lastCommand.textContent = "Not sent (" + status.angle + "°) — socket disconnected";
+          lastCommand.textContent = "Not sent (" + status.pan + "°/" + status.tilt + "°) — disconnected";
         } else {
           lastCommand.textContent = "Send failed — check connection";
         }
       }
     });
 
-    slider.addEventListener("input", function () {
-      var angle = normalizeAngle(slider.value);
-      if (angle === null) return;
-      renderAngle(angle);
-      controller.requestAngle(angle, { immediate: false });
+    // 2D touch/mouse aim pad
+    var activePointerId = null;
+
+    function updateFromPointer(ev, immediate) {
+      var rect = aimPad.getBoundingClientRect();
+      var target = padPointToAngles(ev.clientX, ev.clientY, rect);
+      renderAngles(target.pan, target.tilt);
+      controller.requestAxes(target, { immediate: immediate });
+    }
+
+    aimPad.addEventListener("pointerdown", function (ev) {
+      if (ev.button !== undefined && ev.button !== 0) return;
+      activePointerId = ev.pointerId;
+      aimPad.classList.add("is-dragging");
+      if (aimPad.setPointerCapture) {
+        try {
+          aimPad.setPointerCapture(ev.pointerId);
+        } catch (_err) {
+          // Ignore synthetic events without active pointer
+        }
+      }
+      updateFromPointer(ev, false);
     });
 
-    slider.addEventListener("change", function () {
-      var angle = normalizeAngle(slider.value);
-      if (angle === null) return;
-      renderAngle(angle);
-      controller.requestAngle(angle, { immediate: true });
+    aimPad.addEventListener("pointermove", function (ev) {
+      if (activePointerId !== ev.pointerId) return;
+      updateFromPointer(ev, false);
     });
 
+    function finishPadDrag(ev) {
+      if (activePointerId !== ev.pointerId) return;
+      activePointerId = null;
+      aimPad.classList.remove("is-dragging");
+      updateFromPointer(ev, true);
+    }
+
+    aimPad.addEventListener("pointerup", finishPadDrag);
+    aimPad.addEventListener("pointercancel", function (ev) {
+      if (activePointerId !== ev.pointerId) return;
+      activePointerId = null;
+      aimPad.classList.remove("is-dragging");
+    });
+
+    aimPad.addEventListener("keydown", function (ev) {
+      var step = ev.shiftKey ? 10 : 5;
+      var cur = controller.getRequestedAngles();
+      var next = null;
+      if (ev.key === "ArrowLeft") next = { pan: normalizeAngle(cur.pan - step) };
+      else if (ev.key === "ArrowRight") next = { pan: normalizeAngle(cur.pan + step) };
+      else if (ev.key === "ArrowUp") next = { tilt: normalizeAngle(cur.tilt + step) };
+      else if (ev.key === "ArrowDown") next = { tilt: normalizeAngle(cur.tilt - step) };
+      else if (ev.key === "Home") next = { pan: DEFAULT_ANGLE, tilt: DEFAULT_ANGLE };
+      if (!next) return;
+      ev.preventDefault();
+      renderAngles(
+        next.pan !== undefined ? next.pan : cur.pan,
+        next.tilt !== undefined ? next.tilt : cur.tilt
+      );
+      controller.requestAxes(next, { immediate: true });
+    });
+
+    // Pan slider & nudges (single-axis frames)
+    panSlider.addEventListener("input", function () {
+      var pan = normalizeAngle(panSlider.value);
+      if (pan === null) return;
+      renderAngles(pan, controller.getRequestedAngles().tilt);
+      controller.requestAxes({ pan: pan }, { immediate: false });
+    });
+
+    panSlider.addEventListener("change", function () {
+      var pan = normalizeAngle(panSlider.value);
+      if (pan === null) return;
+      renderAngles(pan, controller.getRequestedAngles().tilt);
+      controller.requestAxes({ pan: pan }, { immediate: true });
+    });
+
+    panDown.addEventListener("click", function () {
+      var cur = controller.getRequestedAngles();
+      var nextPan = normalizeAngle(cur.pan - 1);
+      renderAngles(nextPan, cur.tilt);
+      controller.requestAxes({ pan: nextPan }, { immediate: true });
+    });
+
+    panUp.addEventListener("click", function () {
+      var cur = controller.getRequestedAngles();
+      var nextPan = normalizeAngle(cur.pan + 1);
+      renderAngles(nextPan, cur.tilt);
+      controller.requestAxes({ pan: nextPan }, { immediate: true });
+    });
+
+    // Tilt slider & nudges (single-axis frames)
+    tiltSlider.addEventListener("input", function () {
+      var tilt = normalizeAngle(tiltSlider.value);
+      if (tilt === null) return;
+      renderAngles(controller.getRequestedAngles().pan, tilt);
+      controller.requestAxes({ tilt: tilt }, { immediate: false });
+    });
+
+    tiltSlider.addEventListener("change", function () {
+      var tilt = normalizeAngle(tiltSlider.value);
+      if (tilt === null) return;
+      renderAngles(controller.getRequestedAngles().pan, tilt);
+      controller.requestAxes({ tilt: tilt }, { immediate: true });
+    });
+
+    tiltDown.addEventListener("click", function () {
+      var cur = controller.getRequestedAngles();
+      var nextTilt = normalizeAngle(cur.tilt - 1);
+      renderAngles(cur.pan, nextTilt);
+      controller.requestAxes({ tilt: nextTilt }, { immediate: true });
+    });
+
+    tiltUp.addEventListener("click", function () {
+      var cur = controller.getRequestedAngles();
+      var nextTilt = normalizeAngle(cur.tilt + 1);
+      renderAngles(cur.pan, nextTilt);
+      controller.requestAxes({ tilt: nextTilt }, { immediate: true });
+    });
+
+    // Gaze presets (combined pan + tilt frames, force-sent)
     presetButtons.forEach(function (btn) {
       btn.addEventListener("click", function () {
-        var angle = normalizeAngle(btn.getAttribute("data-angle"));
-        if (angle === null) return;
-        renderAngle(angle);
-        controller.requestAngle(angle, { immediate: true, force: true });
+        var pan = normalizeAngle(btn.getAttribute("data-pan"));
+        var tilt = normalizeAngle(btn.getAttribute("data-tilt"));
+        if (pan === null || tilt === null) return;
+        renderAngles(pan, tilt);
+        controller.requestAxes({ pan: pan, tilt: tilt }, { immediate: true, force: true });
       });
-    });
-
-    stepDown.addEventListener("click", function () {
-      var next = normalizeAngle(controller.getRequestedAngle() - 1);
-      renderAngle(next);
-      controller.requestAngle(next, { immediate: true });
-    });
-
-    stepUp.addEventListener("click", function () {
-      var next = normalizeAngle(controller.getRequestedAngle() + 1);
-      renderAngle(next);
-      controller.requestAngle(next, { immediate: true });
     });
 
     reconnectBtn.addEventListener("click", function () {
@@ -427,7 +629,7 @@
       }
     });
 
-    renderAngle(DEFAULT_ANGLE);
+    renderAngles(DEFAULT_ANGLE, DEFAULT_ANGLE);
     controller.connect();
   }
 
@@ -436,10 +638,11 @@
     MAX_ANGLE: MAX_ANGLE,
     DEFAULT_ANGLE: DEFAULT_ANGLE,
     normalizeAngle: normalizeAngle,
-    buildAngleFrame: buildAngleFrame,
+    buildAxisFrame: buildAxisFrame,
     buildWebSocketUrl: buildWebSocketUrl,
-    describeArcPath: describeArcPath,
     nextRetryDelay: nextRetryDelay,
+    padPointToAngles: padPointToAngles,
+    anglesToPadSvg: anglesToPadSvg,
     createServoController: createServoController
   };
 
