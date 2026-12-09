@@ -44,14 +44,16 @@ pio run -e sweep -t upload                 # M1 calibration and power-check tool
 pio device monitor                         # 115200 baud; type help
 ```
 
-Follow [hardware/bench-steps.md](hardware/bench-steps.md) to confirm the wiring, measure the servo's safe pulse limits, and check power stability. Results go in [hardware/bench-notes.md](hardware/bench-notes.md). Wi-Fi and the control page come with milestones M2 and M3.
+Follow [hardware/bench-steps.md](hardware/bench-steps.md) to confirm the wiring, measure the servo's safe pulse limits, and check power stability. Results go in [hardware/bench-notes.md](hardware/bench-notes.md).
+
+To use the Wi-Fi controller, flash the `app` env and join the board's `esp32-servo` network, then open http://192.168.4.1/. See [firmware/README.md](firmware/README.md) for the steps and for joining an existing network instead.
 
 ## Repository layout
 
 | Path | What's there or planned |
 | --- | --- |
-| [`firmware/`](firmware/) | PlatformIO project: servo sweep tool (M1); networking and web server planned |
-| `web/` | Planned: browser controls and bundled assets |
+| [`firmware/`](firmware/) | PlatformIO project: servo sweep tool (M1), Wi-Fi and page server (M2); see [firmware/README.md](firmware/README.md) |
+| `web/` | Planned: browser controls and bundled assets, uploaded to the board's LittleFS as-is (`index.html` is served at `/`) |
 | [`hardware/`](hardware/) | Wiring diagram, bench steps, and bench notes |
 | [`docs/`](docs/) | Project plan and issue seed |
 

@@ -52,8 +52,10 @@
 | Servo signal pin | GPIO 10, LEDC 50 Hz, 14-bit duty | Not strapping/USB/UART/flash on ESP32-C3; board silkscreen check pending (#1) |
 | Servo pulse guard | 500–2400 µs; firmware never outputs outside it | Set in `firmware/include/servo_config.h` |
 | Servo calibrated range (0°–180°) | 1000–2000 µs placeholder | Bench calibration pending (#2) |
+| Wi-Fi (demo) | AP mode by default: SSID `esp32-servo`, password `servo-demo`, page at `http://192.168.4.1/` (fixed) and `http://esp32-servo.local/`. Optional STA via git-ignored `firmware/include/wifi_secrets.h`, falling back to AP | Chosen (#4) |
+| Page hosting | Files in `web/` go into the LittleFS image as-is (`pio run -e app -t uploadfs`); `GET /` serves `web/index.html`, `.gz` variants are served when present; LittleFS partition is about 1.4 MB (4 MB default layout) | Chosen (#5) |
 | Servo power | Michael's USB battery pack (5 V USB-A output, ≥1 A) via USB-A breakout or cut USB cable, servo only; ESP32 on computer USB; pack GND tied to ESP32 GND. Nothing to buy. Packs may auto-shut-off at the servo's low idle draw | Decided; rail sag and auto-shutoff checks pending (#3) |
 
 Wiring: [hardware/wiring.md](../hardware/wiring.md). Bench steps: [hardware/bench-steps.md](../hardware/bench-steps.md).
 
-Choose the demo Wi-Fi mode during setup. The device-hosted HTTP and WebSocket contracts should stay the same whether the ESP32 runs as an access point (AP) or joins an existing network as a station (STA).
+The device-hosted HTTP and WebSocket contracts should stay the same whether the ESP32 runs as an access point (AP) or joins an existing network as a station (STA).
