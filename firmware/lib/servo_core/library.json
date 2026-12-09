@@ -1,0 +1,7 @@
+{
+  "name": "servo_core",
+  "version": "0.1.0",
+  "description": "Hardware-independent servo math and command parsing",
+  "frameworks": "*",
+  "platforms": "*"
+}

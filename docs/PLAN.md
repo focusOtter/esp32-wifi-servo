@@ -8,12 +8,12 @@
 ## Goals
 
 - Run an SG92R servo from the parts already on hand.
-- Keep the control page and servo firmware on the ESP32-S3. A phone or computer on the device's Wi-Fi network should be able to move the servo without a cloud service or separate server.
+- Keep the control page and servo firmware on the ESP32-C3. A phone or computer on the device's Wi-Fi network should be able to move the servo without a cloud service or separate server.
 - Document the wiring and setup so someone else can repeat the demo.
 
 ## Scope
 
-**In:** One servo, an ESP32-S3, a separate 5 V supply with common ground, local Wi-Fi, an ESP32-hosted page with a slider and presets, and a bench check for movement and power stability.
+**In:** One servo, an ESP32-C3, Michael's USB battery pack as the separate 5 V servo supply with common ground, local Wi-Fi, an ESP32-hosted page with a slider and presets, and a bench check for movement and power stability.
 
 **Out:** Remote internet control, a mobile app, additional actuators, closed-loop position feedback, and a custom enclosure or PCB.
 
@@ -22,7 +22,7 @@
 | Milestone | Exit criteria |
 | --- | --- |
 | M1 — Wiring and servo sweep | Wiring is documented and checked. The servo sweeps between measured safe settings without binding or resetting the board. |
-| M2 — Wi-Fi and served page | A phone joins the demo network and loads the page directly from the ESP32-S3. Setup instructions identify the Wi-Fi mode and device address. |
+| M2 — Wi-Fi and served page | A phone joins the demo network and loads the page directly from the ESP32-C3. Setup instructions identify the Wi-Fi mode and device address. |
 | M3 — Live control | The slider and preset buttons send valid targets over WebSocket. Invalid messages do not cause movement, and the firmware enforces the calibrated limits. |
 | M4 — Polish and demo | Phone QA and power results are recorded, the README takes a newcomer from wiring to first movement, and photos and a short demo clip are available. |
 
@@ -32,8 +32,8 @@
 | --- | --- |
 | Browser → ESP32 HTTP | `GET /` serves the control page and its local assets from the device. The page does not require an internet connection. |
 | Browser → ESP32 WebSocket | Same host, path `/ws`. Each text frame is a JSON object such as `{"angle":90}`. The `angle` field is an integer in the inclusive 0–180 range. Firmware ignores malformed or out-of-range messages without moving the servo. The page shows the requested angle rather than claiming measured servo position. |
-| Firmware → servo signal | Start with GPIO 18 after verifying the board pinout. PWM is 50 Hz (20 ms period). Treat 500–2400 µs as a proposed outer range, not as tested endpoints. Start near 1500 µs, establish a safe range on the unloaded servo, and map 0–180 to those calibrated limits. |
-| Supply → servo and ESP32 | The external regulated 5 V supply feeds only servo power. The ESP32 uses USB power; tie the supply ground, servo ground, and ESP32 ground together. Check for rail sag and ESP32 brownout resets during direction changes. |
+| Firmware → servo signal | Start with GPIO 10 after verifying the board pinout. PWM is 50 Hz (20 ms period). Treat 500–2400 µs as a proposed outer range, not as tested endpoints. Start near 1500 µs, establish a safe range on the unloaded servo, and map 0–180 to those calibrated limits. |
+| Supply → servo and ESP32 | The USB battery pack (5 V via USB-A breakout or cut USB cable) feeds only servo power. The ESP32 uses computer USB power; tie the pack ground, servo ground, and ESP32 ground together. Check for rail sag, ESP32 brownout resets during direction changes, and the pack auto-shutting off at low idle draw. |
 
 ## Responsibilities
 
@@ -44,4 +44,16 @@
 | QA | Repeatable phone tests, invalid-input checks, and results from bench testing. |
 | Writer | First-run instructions, wiring photos, and demo clip. |
 
-Choose the firmware toolchain and demo Wi-Fi mode during setup. The device-hosted HTTP and WebSocket contracts should stay the same whether the ESP32 runs as an access point (AP) or joins an existing network as a station (STA).
+## Hardware facts
+
+| Item | Value | Status |
+| --- | --- | --- |
+| Firmware toolchain | PlatformIO, `espressif32@6.9.0` (Arduino-ESP32 2.0.17), board `esp32-c3-devkitm-1`, DIO flash, 4 MB layout; env `sweep` for boards with built-in USB serial, `sweep_uart` for boards with a USB-to-serial chip | Chosen (board moved from ESP32-S3 to ESP32-C3 per Michael) |
+| Servo signal pin | GPIO 10, LEDC 50 Hz, 14-bit duty | Not strapping/USB/UART/flash on ESP32-C3; board silkscreen check pending (#1) |
+| Servo pulse guard | 500–2400 µs; firmware never outputs outside it | Set in `firmware/include/servo_config.h` |
+| Servo calibrated range (0°–180°) | 1000–2000 µs placeholder | Bench calibration pending (#2) |
+| Servo power | Michael's USB battery pack (5 V USB-A output, ≥1 A) via USB-A breakout or cut USB cable, servo only; ESP32 on computer USB; pack GND tied to ESP32 GND. Nothing to buy. Packs may auto-shut-off at the servo's low idle draw | Decided; rail sag and auto-shutoff checks pending (#3) |
+
+Wiring: [hardware/wiring.md](../hardware/wiring.md). Bench steps: [hardware/bench-steps.md](../hardware/bench-steps.md).
+
+Choose the demo Wi-Fi mode during setup. The device-hosted HTTP and WebSocket contracts should stay the same whether the ESP32 runs as an access point (AP) or joins an existing network as a station (STA).

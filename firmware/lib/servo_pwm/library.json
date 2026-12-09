@@ -1,0 +1,7 @@
+{
+  "name": "servo_pwm",
+  "version": "0.1.0",
+  "description": "LEDC servo output for ESP32 Arduino",
+  "frameworks": "arduino",
+  "platforms": "espressif32"
+}

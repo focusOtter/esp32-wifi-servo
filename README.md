@@ -1,48 +1,58 @@
 # ESP32 Wi-Fi Servo
 
-An [Espressif ESP32-S3](https://www.espressif.com/en/products/socs/esp32-s3) serves a web page over Wi-Fi. Open the page on a phone or computer, then use a slider or angle preset buttons to move an SG92R servo. The ESP32 handles both the web page and the servo signal, so no separate web server is needed.
+An [Espressif ESP32-C3](https://www.espressif.com/en/products/socs/esp32-c3) serves a web page over Wi-Fi. Open the page on a phone or computer, then use a slider or angle preset buttons to move an SG92R servo. The ESP32 handles both the web page and the servo signal, so no separate web server is needed.
 
 ## Parts on hand
 
-- ESP32-S3 development board
+- ESP32-C3 development board
 - SG92R micro servo
 - Jumper wires
-- Separate regulated 5 V supply for the servo
+- USB battery pack for servo power (5 V via a USB-A breakout or cut USB cable)
 
 ## How it fits together
 
 ```mermaid
 flowchart LR
-    browser["Phone or computer browser"] <-->|HTTP and WebSocket over Wi-Fi| esp["ESP32-S3"]
-    esp -->|GPIO 18| pwm["50 Hz PWM signal"]
+    browser["Phone or computer browser"] <-->|HTTP and WebSocket over Wi-Fi| esp["ESP32-C3"]
+    esp -->|GPIO 10| pwm["50 Hz PWM signal"]
     pwm --> servo["SG92R servo"]
-    power["Separate 5 V supply"] -->|5 V and ground| servo
+    power["USB battery pack (5 V)"] -->|5 V and ground| servo
     power ---|Common ground| esp
 ```
 
-## Proposed wiring
+## Wiring
 
-Disconnect both power sources before wiring. Check the ESP32-S3 board's pinout to confirm GPIO 18 is exposed and unused. Verify the servo lead colors against the connector documentation before connecting it.
+See [hardware/wiring.md](hardware/wiring.md) for the full diagram and pin notes. In short:
 
 | Servo lead | Connect to | Notes |
 | --- | --- | --- |
-| Signal (typically orange) | ESP32-S3 GPIO 18 | Proposed PWM output. |
-| Power (typically red) | External supply +5 V | Do not power the servo from the ESP32's 3.3 V pin or tie the external +5 V to a USB-powered board's supply rail. |
-| Ground (typically brown) | External supply ground and ESP32-S3 GND | The servo and ESP32 must share a ground reference. |
+| Signal (orange) | ESP32-C3 GPIO 10 | 50 Hz PWM output. |
+| Power (red) | Battery pack +5 V | Never the ESP32's 3.3 V pin, and never the board's 5V pin. |
+| Ground (brown) | Battery pack ground and ESP32-C3 GND | The servo and ESP32 must share a ground reference. |
 
-Power the ESP32-S3 separately over USB. Leave the servo horn unloaded and clear of obstructions for the first movement test.
+Power the ESP32-C3 separately over USB. Leave the servo horn unloaded and clear of obstructions for the first movement test.
 
 ## Getting started
 
-This repository is in planning. There is no firmware to flash or web page to open yet. The first milestone confirms the board pinout and tests a limited servo sweep before networking is added. Once firmware and networking are ready, this section will list how to flash the board, connect to it, and test the controls.
+Firmware is built with [PlatformIO](https://platformio.org/) (Arduino framework on the ESP32-C3).
+
+```sh
+cd firmware
+pio test -e native                         # host unit tests, no board needed
+pio run -e sweep -t upload                 # M1 calibration and power-check tool
+                                           # (sweep_uart for boards with a CP2102/CH340 chip)
+pio device monitor                         # 115200 baud; type help
+```
+
+Follow [hardware/bench-steps.md](hardware/bench-steps.md) to confirm the wiring, measure the servo's safe pulse limits, and check power stability. Results go in [hardware/bench-notes.md](hardware/bench-notes.md). Wi-Fi and the control page come with milestones M2 and M3.
 
 ## Repository layout
 
 | Path | What's there or planned |
 | --- | --- |
-| `firmware/` | Planned: ESP32-S3 servo control, networking, and web server |
+| [`firmware/`](firmware/) | PlatformIO project: servo sweep tool (M1); networking and web server planned |
 | `web/` | Planned: browser controls and bundled assets |
-| `hardware/` | Planned: wiring diagram and bench notes |
+| [`hardware/`](hardware/) | Wiring diagram, bench steps, and bench notes |
 | [`docs/`](docs/) | Project plan and issue seed |
 
 See the [project plan](docs/PLAN.md) for milestones and interface details. Follow the work in [GitHub Issues](https://github.com/focusOtter/esp32-wifi-servo/issues).
